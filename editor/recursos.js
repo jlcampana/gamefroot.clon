@@ -9,6 +9,7 @@ import {
   $, api, ask, canvasToPng, deleteFile, el, fileToCanvas, loadImg, pickFile, putFile, slug, status, uniqueId,
 } from "./comun.js";
 import { editImage } from "./pixel.js";
+import { editSound, wav } from "./sfx.js";
 
 // Grupos del catálogo con dibujo propio, en el orden del panel.
 const GROUPS = [
@@ -348,6 +349,7 @@ async function renderSounds() {
     const audio = el("audio", { controls: true, preload: "none", src: ctx.url(`src/sfx/${name}.wav`) + `?v=${ctx.stamp()}` });
     list.append(el("div", { class: "res-row" },
       el("b", {}, name), el("span", { class: "small" }, SOUND_LABELS[name] || ""), audio,
+      el("button", { type: "button", title: "Inventar un sonido con el sintetizador", onclick: () => synthSound(name) }, "🎛 Inventar"),
       el("button", { type: "button", title: "Grabar con el micrófono", onclick: () => recordSound(name) }, "🎙 Grabar"),
       el("button", { type: "button", title: "Subir un archivo de sonido", onclick: () => uploadSound(name) }, "⤒ Subir")));
   }
@@ -355,6 +357,17 @@ async function renderSounds() {
     el("p", { class: "small" }, "Los sonidos del juego. Puedes cambiar cualquiera por uno tuyo: grábalo con el micrófono o sube un archivo."),
     list,
   ];
+}
+
+async function synthSound(name) {
+  // Sus parámetros, si se hizo con el sintetizador (assets/sfx/<nombre>.json).
+  const start = await fetch(ctx.url(`assets/sfx/${name}.json`) + `?v=${Date.now()}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const got = await editSound(`Sonido «${name}»${SOUND_LABELS[name] ? ` (${SOUND_LABELS[name]})` : ""}`, start);
+  if (!got) return;
+  try {
+    await putFile(P().name, `assets/sfx/${name}.json`, got.params);
+    await saveSound(name, wav(got.samples));
+  } catch (err) { status(err.message, true); }
 }
 
 async function uploadSound(name) {

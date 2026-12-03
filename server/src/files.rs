@@ -9,6 +9,7 @@
 //!   assets/anims/<sprite>.json          las animaciones de un sprite
 //!   assets/<carpeta>/<nombre>.png       dibujos: baldosas (tiles/), fotogramas...
 //!   assets/music/<nombre>.<ext>         música: ogg, wav, mp3, xm, mod, s3m, it
+//!   assets/sfx/<nombre>.json            parámetros del sintetizador de un sonido
 //!   src/sfx/<nombre>.wav                cambiar un sonido del juego (no se borran:
 //!                                       el juego los pide por su nombre)
 //!
@@ -58,6 +59,8 @@ pub fn classify(rel: &str) -> Result<Kind> {
         ["src", "data", "characters", f] if named(f, "json") && *f != "index.json" => {
             Ok(Kind::Json { deletable: true })
         }
+        // Los parámetros del sintetizador de un sonido (tools/sfxlib.py).
+        ["assets", "sfx", f] if named(f, "json") => Ok(Kind::Json { deletable: false }),
         ["src", "data", "physics", f] | ["assets", "anims", f] if named(f, "json") => {
             Ok(Kind::Json { deletable: true })
         }
@@ -280,6 +283,7 @@ mod tests {
         assert_eq!(classify("assets/rana/salto_1.png").unwrap(), Kind::Png);
         assert_eq!(classify("assets/music/jefe.xm").unwrap(), Kind::Music);
         assert_eq!(classify("src/sfx/jump.wav").unwrap(), Kind::Sound);
+        assert_eq!(classify("assets/sfx/jump.json").unwrap(), Kind::Json { deletable: false });
         for bad in [
             "src/main.lua",
             "../x/assets/tiles/a.png",

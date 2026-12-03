@@ -203,3 +203,11 @@ dialog menu .sep { width: 6px; }
 /* Cabecera en una fila: en pantallas estrechas, solo los iconos */
 @media (max-width: 1500px) { header .lbl { display: none; } header button { min-width: 34px; } }
 #play-mode { width: 104px; }
+
+/* Sintetizador de sonidos */
+dialog.sfx-dialog { width: min(96vw, 760px); }
+.sfx-presets { flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.sfx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin: 8px 0; }
+.sfx-grid label { margin: 4px 0; font-size: 12px; color: var(--muted); }
+.sfx-grid input[type=range] { flex: 1; margin: 0; }
+.sfx-play { align-self: flex-end; margin-bottom: 8px; }
