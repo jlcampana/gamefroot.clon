@@ -12,9 +12,12 @@ Editor web para hacer juegos 2D sin programar (inspirado en GameFroot) que expor
 
 ```
 server/       servidor en Rust (axum): API (api.rs), proyectos (projects.rs), probar y exportar (play.rs),
-              copia de seguridad en GitHub (backup.rs), contraseña opcional (--password-file)
-editor/       el editor web (HTML/CSS/JS sin compilar): index.html, app.js, style.css
-plantillas/   plantillas de proyecto nuevo (plataformas/: un juego del kit completo, CC0)
+              archivos que puede escribir el editor (files.rs), copia de seguridad en GitHub (backup.rs),
+              contraseña opcional (--password-file)
+editor/       el editor web (HTML/CSS/JS sin compilar, módulos ES): index.html, style.css, app.js (niveles),
+              comun.js, pixel.js (editor de píxeles), recursos.js, personajes.js, juego.js,
+              logica.js (mecanismos y disparadores), sfx.js (sintetizador = tools/sfxlib.py)
+plantillas/   plantillas de proyecto nuevo: plataformas/ (la de por defecto), arriba/, naves/ (CC0)
 games/        los proyectos (cada uno, un juego de Usagi: games/<p>/src/ es el proyecto de Usagi)
 core/         librería Lua común y el kit de juego (core/kit/), copiada de usagi-core
 tools/        herramientas de Python de usagi-core (empaquetar sprites, exportar, editores Tk, dev.sh...)
@@ -27,7 +30,7 @@ bin/usagi     el motor (scripts/install-usagi.sh; en .gitignore)
 
 - Todo en español: código comentado, mensajes, documentación y commits.
 - El formato de los datos es el del kit (`docs/tecnica/niveles.md` y el `CLAUDE.md` de usagi-core, cuyas reglas de `core/` siguen valiendo). El editor web debe escribir lo mismo que `tools/level-editor.py`.
-- Lo que debe coincidir en dos sitios: autotiling y pendientes (`core/tilemap.lua` = `tileImage`/`SLOPES` de `editor/app.js`); dibujo de sprites (`Anim.draw` = `drawObject`).
+- Lo que debe coincidir en dos sitios: autotiling y pendientes (`core/tilemap.lua` = `tileImage`/`SLOPES` de `editor/app.js`); dibujo de sprites (`Anim.draw` = `drawObject`); el sintetizador (`tools/sfxlib.py` = `editor/sfx.js`); personaje nuevo (`tools/character-editor.py` = `personajes.js`).
 - Motor: siempre `./bin/usagi` (versión de `.usagi-version`, del fork `jlcampana/usagi`).
 - Servidor: `cd server && cargo run -- --no-open` → http://127.0.0.1:7878. En nazarick, como servicio: docs/nazarick.md.
 - Pruebas: `tests/run.sh` (Lua de core/ y `cargo test`). Las de la interfaz se han hecho con Playwright y Chrome sin ventana (fuera del repo).

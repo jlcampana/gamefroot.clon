@@ -18,8 +18,13 @@ Hace falta: Rust, Python 3 con Pillow y, para exportar a Android, podman.
 
 ## El editor
 
-- **Proyecto nuevo** (＋): copia la plantilla de plataformas (`plantillas/plataformas/`), con un personaje, dos enemigos, baldosas, sonidos y música propios.
-- **Niveles:** poner baldosas (terrenos, plataformas, bloques), el inicio del jugador, enemigos y objetos (la meta, monedas...); borrar con clic derecho; mover objetos; deshacer (Ctrl+Z); guardar (Ctrl+S). Tamaño, color de fondo y nivel siguiente en el panel de la derecha.
+- **Proyecto nuevo** (＋): de plataformas, aventura desde arriba o naves (`plantillas/`), con personajes, baldosas, sonidos y música propios.
+- **Niveles:** baldosas (terrenos, plataformas, bloques, suelos, pendientes), a mano o en rectángulo (R); el inicio de cada jugador, enemigos y objetos; decorados delante o detrás y capas de fondo con parallax; borrar con clic derecho; mover; deshacer (Ctrl+Z); guardar (Ctrl+S). Tamaño, fondo, música y nivel siguiente en el panel de la derecha.
+- **Lógica:** puertas, pinchos, botones, generadores de enemigos, plataformas que se mueven o caen y zonas; y disparadores «CUANDO pasa algo → HACER cosas» (abrir, sonar, cambiar la música, esperar...).
+- **Naves:** hacia dónde y a qué velocidad avanza la pantalla, y las oleadas de enemigos.
+- **🖼 Recursos:** dibujar o subir baldosas y decorados (editor de píxeles), música y sonidos (subir, grabar con el micrófono o inventar con el sintetizador).
+- **🧍 Personajes:** jugadores y enemigos: qué hacen, sus números (velocidad, salto, vidas...), la física y sus dibujos por poses y fotogramas.
+- **⚙ Juego:** título, música del título, nivel de inicio, jugadores (1 a 4), mapa y créditos.
 - **▶ Probar:** guarda y lo juega empezando en ese nivel, en el navegador (exportación web) o en una ventana de Usagi con recarga en vivo (si el servidor corre en el mismo ordenador).
 - **Exportar…:** el juego completo para Windows, Linux, Android (APK) o web, para descargar.
 - **☁ Copia:** copia de seguridad automática de los proyectos en un repositorio de GitHub.
