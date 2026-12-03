@@ -15,6 +15,10 @@
   <label>Nivel <select id="level"></select></label>
   <button id="new-level" title="Crear un nivel nuevo">＋</button>
   <span class="sep"></span>
+  <button id="resources" title="Dibujos, música y sonidos del juego">🖼 Recursos</button>
+  <button id="characters" title="El jugador y los enemigos: cómo son y qué hacen">🧍 Personajes</button>
+  <button id="game-settings" title="Título, música del título, vidas...">⚙ Juego</button>
+  <span class="sep"></span>
   <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
   <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
   <button id="save" title="Guardar (Ctrl+S)">Guardar</button>
@@ -55,6 +59,8 @@
     </div>
     <label>Fondo <select id="lv-background"></select></label>
     <label>Después <select id="lv-next"></select></label>
+    <label>Música <select id="lv-music"></select></label>
+    <label class="check"><input type="checkbox" id="lv-show-title"> Mostrar el nombre al empezar</label>
     <p class="small" id="lv-info"></p>
     <h2>Salida del juego</h2>
     <pre id="log"></pre>
@@ -108,6 +114,39 @@
       <button type="button" id="bk-now">Copiar ahora</button>
       <button value="close">Cerrar</button>
       <button type="button" id="bk-save" class="primary">Guardar</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="res-dialog" class="big">
+  <form method="dialog">
+    <h2>Recursos del juego</h2>
+    <nav class="tabs">
+      <button type="button" data-res-tab="images">🖼 Dibujos</button>
+      <button type="button" data-res-tab="music">🎵 Música</button>
+      <button type="button" data-res-tab="sounds">🔊 Sonidos</button>
+    </nav>
+    <div id="res-body" class="dlg-body"></div>
+    <menu><button value="close">Cerrar</button></menu>
+  </form>
+</dialog>
+
+<dialog id="chars-dialog" class="big">
+  <form method="dialog">
+    <h2>Personajes</h2>
+    <div id="chars-body" class="dlg-body"></div>
+    <menu><button value="close">Cerrar</button></menu>
+  </form>
+</dialog>
+
+<dialog id="game-dialog">
+  <form method="dialog">
+    <h2>El juego</h2>
+    <div id="game-body"></div>
+    <p class="error" id="game-error"></p>
+    <menu>
+      <button value="close">Cerrar</button>
+      <button type="button" id="game-save" class="primary">Guardar</button>
     </menu>
   </form>
 </dialog>

@@ -1,4 +1,4 @@
-// Editor de niveles de gamefroot.clon.
+// Editor de niveles de mapach.dev.games (gamefroot.clon).
 //
 // Lee y escribe los niveles en el formato del kit de Lua (core/kit), el mismo
 // que el editor de niveles de Python (tools/level-editor.py):
@@ -6,15 +6,12 @@
 //   objects [{type, x, y, ...}]    x = centro, y = pies, en píxeles del mundo
 // Ver docs/tecnica/niveles.md.
 
-// --- Constantes -----------------------------------------------------------
+import { $, COLORS, api, ask, colorOf, nameError, status } from "./comun.js";
+import { initRecursos } from "./recursos.js";
+import { initPersonajes } from "./personajes.js";
+import { initJuego } from "./juego.js";
 
-// La paleta de Usagi por defecto (la de PICO-8), por nombre de gfx.COLOR_*.
-const COLORS = {
-  BLACK: "#000000", DARK_BLUE: "#1d2b53", DARK_PURPLE: "#7e2553", DARK_GREEN: "#008751",
-  BROWN: "#ab5236", DARK_GRAY: "#5f574f", LIGHT_GRAY: "#c2c3c7", WHITE: "#fff1e8",
-  RED: "#ff004d", ORANGE: "#ffa300", YELLOW: "#ffec27", GREEN: "#00e436",
-  BLUE: "#29adff", INDIGO: "#83769c", PINK: "#ff77a8", PEACH: "#ffccaa",
-};
+// --- Constantes -----------------------------------------------------------
 
 // Formas de pendiente: altura del suelo en el borde izquierdo y en el derecho
 // (fracción de baldosa). = SLOPES de tools/spritelib.py y core/tilemap.lua.
@@ -25,7 +22,6 @@ const SLOPES = {
 };
 
 const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
-const NAME_RE = /^[a-z][a-z0-9_]{0,39}$/;
 const UNDO_MAX = 100;
 
 // --- Estado ---------------------------------------------------------------
@@ -45,35 +41,16 @@ const S = {
   hover: null,         // {wx, wy} en píxeles del mundo
   drag: null,
   space: false,
+  stamp: Date.now(),   // para no usar dibujos viejos de la caché del navegador
 };
 
-const $ = (id) => document.getElementById(id);
 const canvas = $("canvas");
 const ctx = canvas.getContext("2d");
-
-// --- Servidor -------------------------------------------------------------
-
-async function api(method, url, body) {
-  const res = await fetch(url, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
-  return data;
-}
-
-function status(text, error = false) {
-  const el = $("status");
-  el.textContent = text;
-  el.classList.toggle("error", error);
-}
 
 // --- Imágenes -------------------------------------------------------------
 
 function fileUrl(path) {
-  return `/files/${S.project.name}/${path}`;
+  return `/files/${S.project.name}/${path}?v=${S.stamp}`;
 }
 
 function loadImage(url) {
@@ -421,7 +398,7 @@ function drawObject(o, alpha = 1) {
       const w = img.naturalWidth, h = img.naturalHeight;
       ctx.drawImage(img, sx(o.x - w / 2), sy(o.y - h), w * z, h * z);
     } else {
-      ctx.fillStyle = COLORS[(c?.color || e?.color || "pink").toUpperCase()] || COLORS.PINK;
+      ctx.fillStyle = colorOf(c?.color || e?.color);
       ctx.fillRect(sx(b.x), sy(b.y), b.w * z, b.h * z);
     }
   }
@@ -673,7 +650,7 @@ function buildPalette() {
         const r = opaqueBox(S.sheet, f.sx, f.sy, f.cell);
         fit(g, S.sheet, r.x, r.y, r.w, r.h);
       }
-      else { g.fillStyle = COLORS[(c.color || "pink").toUpperCase()] || COLORS.PINK; g.fillRect(8, 8, 24, 24); }
+      else { g.fillStyle = colorOf(c.color); g.fillRect(8, 8, 24, 24); }
     },
   });
   section("Jugador", characters("player").map(charItem("player")));
@@ -684,7 +661,7 @@ function buildPalette() {
       label: e.label || id, brush: { kind: "object", type: id },
       icon: (g) => {
         if (ready(img)) fit(g, img);
-        else { g.fillStyle = COLORS[(e.color || "yellow").toUpperCase()] || COLORS.YELLOW; g.fillRect(8, 8, 24, 24); }
+        else { g.fillStyle = colorOf(e.color, "YELLOW"); g.fillRect(8, 8, 24, 24); }
       },
     };
   }));
@@ -711,6 +688,11 @@ function fillProps() {
     S.project.levels.filter((l) => l !== S.levelName).map((l) => `<option value="${l}">nivel: ${l}</option>`).join("") +
     '<option value="scene:credits">los créditos (fin del juego)</option>';
   next.value = lv.next || "";
+  const music = $("lv-music");
+  music.innerHTML = '<option value="">(sigue la que sonaba)</option><option value="none">silencio</option>' +
+    S.project.music.map((f) => f.split(".")[0]).map((m) => `<option value="${m}">${m}</option>`).join("");
+  music.value = lv.music || "";
+  $("lv-show-title").checked = !!lv.show_title;
 }
 
 function changeProp(fn) {
@@ -723,6 +705,12 @@ $("lv-name").addEventListener("change", (ev) => changeProp(() => { S.level.name 
 $("lv-background").addEventListener("change", (ev) => changeProp(() => { S.level.background = ev.target.value; }));
 $("lv-next").addEventListener("change", (ev) => changeProp(() => {
   if (ev.target.value) S.level.next = ev.target.value; else delete S.level.next;
+}));
+$("lv-music").addEventListener("change", (ev) => changeProp(() => {
+  if (ev.target.value) S.level.music = ev.target.value; else delete S.level.music;
+}));
+$("lv-show-title").addEventListener("change", (ev) => changeProp(() => {
+  if (ev.target.checked) S.level.show_title = true; else delete S.level.show_title;
 }));
 for (const key of ["width", "height"]) {
   $(`lv-${key}`).addEventListener("change", (ev) => {
@@ -757,7 +745,8 @@ async function openProject(name) {
   S.project = await api("GET", `/api/projects/${name}`);
   S.images.clear();
   opaqueCache.clear();
-  S.sheet = loadImage(fileUrl(`src/sprites.png?v=${Date.now()}`));
+  S.stamp = Date.now();
+  S.sheet = loadImage(fileUrl("src/sprites.png"));
   S.brush = null;
   localStorage.setItem("project", name);
   const sel = $("level");
@@ -765,6 +754,21 @@ async function openProject(name) {
   const last = localStorage.getItem(`level:${name}`);
   await openLevel(S.project.levels.includes(last) ? last : S.project.levels[0]);
   buildPalette();
+}
+
+/** Vuelve a leer el proyecto (tras cambiar dibujos, personajes o el juego)
+ *  sin tocar el nivel que se está editando ni sus cambios sin guardar. */
+async function reloadProject() {
+  S.project = await api("GET", `/api/projects/${S.project.name}`);
+  S.stamp = Date.now();
+  S.images.clear();
+  opaqueCache.clear();
+  S.sheet = loadImage(fileUrl("src/sprites.png"));
+  if (S.brush?.kind === "tile" && !tileElement(S.brush.id)) S.brush = null;
+  if (S.brush?.kind === "object" && !elements().objects?.[S.brush.type] && !S.project.characters[S.brush.character || S.brush.type]) S.brush = null;
+  fillProps();
+  buildPalette();
+  render();
 }
 
 async function openLevel(name) {
@@ -834,37 +838,6 @@ $("save").addEventListener("click", save);
 window.addEventListener("beforeunload", (ev) => { if (S.dirty) ev.preventDefault(); });
 
 // --- Diálogos -------------------------------------------------------------
-
-/** Pide unos campos; `check(valores)` devuelve un error o "" . Resuelve con los valores o null. */
-function ask(title, fields, check) {
-  const dlg = $("dialog");
-  $("dlg-title").textContent = title;
-  $("dlg-error").textContent = "";
-  $("dlg-fields").innerHTML = "";
-  const inputs = fields.map((f) => {
-    const label = document.createElement("label");
-    label.textContent = f.label;
-    const input = Object.assign(document.createElement("input"), { value: f.value || "", placeholder: f.placeholder || "" });
-    label.append(input);
-    $("dlg-fields").append(label);
-    return input;
-  });
-  return new Promise((resolve) => {
-    const onClose = () => {
-      dlg.removeEventListener("close", onClose);
-      resolve(dlg.returnValue === "ok" ? inputs.map((i) => i.value.trim()) : null);
-    };
-    dlg.querySelector("form").onsubmit = (ev) => {
-      const err = ev.submitter?.value === "ok" ? check(inputs.map((i) => i.value.trim())) : "";
-      if (err) { ev.preventDefault(); $("dlg-error").textContent = err; }
-    };
-    dlg.addEventListener("close", onClose);
-    dlg.showModal();
-    inputs[0]?.focus();
-  });
-}
-
-const nameError = (n) => NAME_RE.test(n) ? "" : "El nombre: minúsculas, números y _, empezando por una letra (p. ej. mi_juego).";
 
 async function newProject() {
   if (!confirmDiscard()) return;
@@ -1053,6 +1026,17 @@ $("bk-now").addEventListener("click", async () => {
 });
 
 // --- Arranque -------------------------------------------------------------
+
+const moduleContext = {
+  project: () => S.project,
+  reload: reloadProject,
+  url: (path) => `/files/${S.project.name}/${path}`,
+  stamp: () => S.stamp,
+  level: () => S.level,
+};
+initRecursos(moduleContext);
+initPersonajes(moduleContext);
+initJuego(moduleContext);
 
 new ResizeObserver(resize).observe($("stage"));
 refreshBackup();

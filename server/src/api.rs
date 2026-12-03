@@ -10,6 +10,9 @@
 //!   POST /api/play/stop                         cierra el juego
 //!   GET  /api/projects/{p}/log                  la salida del juego
 //!   GET  /files/{p}/...                         archivos del proyecto (dibujos)
+//!   PUT  /api/projects/{p}/file/{ruta}          escribe un archivo (lista en files.rs)
+//!   DELETE /api/projects/{p}/file/{ruta}        lo borra
+//!   POST /api/projects/{p}/pack                 empaqueta los dibujos (pack-sprites)
 //!   POST /api/projects/{p}/export {target}      exporta (linux, windows, android, web): {url}
 //!   GET  /export/{p}/...                        lo exportado (descargas y "probar en el navegador")
 //!   GET  /api/backup                            configuración (sin el token) y estado de la copia
@@ -17,7 +20,8 @@
 //!   POST /api/backup/now                        commit y subida a GitHub, esperando
 //!   GET  /...                                   el editor (editor/)
 
-use axum::extract::{Path, State};
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -26,7 +30,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tower_http::services::ServeDir;
 
-use crate::{Shared, backup, play, projects};
+use crate::{Shared, backup, files, play, projects};
 
 /// Los errores salen como {"error": "..."} con 400.
 struct ApiError(anyhow::Error);
@@ -89,6 +93,11 @@ pub fn router(state: Shared, password: Option<String>) -> Router {
         .route("/api/projects/{p}/log", get(log))
         .route("/api/projects/{p}/play-web", post(play_web))
         .route("/api/projects/{p}/export", post(export))
+        .route(
+            "/api/projects/{p}/file/{*path}",
+            axum::routing::put(file_put).delete(file_delete).layer(DefaultBodyLimit::max(files::MAX_BODY)),
+        )
+        .route("/api/projects/{p}/pack", post(pack))
         .route("/api/play/stop", post(play_stop))
         .route("/api/backup", get(backup_get).put(backup_put))
         .route("/api/backup/now", post(backup_now))
@@ -172,6 +181,24 @@ async fn export(State(s): State<Shared>, Path(p): Path<String>, Json(body): Json
     let root = s.root.clone();
     let url = tokio::task::spawn_blocking(move || play::export(&root, &p, &body.target)).await??;
     Ok(Json(json!({"url": url})))
+}
+
+async fn file_put(State(s): State<Shared>, Path((p, path)): Path<(String, String)>, body: Bytes) -> ApiResult {
+    let msg = files::put(&s.root, &p, &path, &body)?;
+    after_change(&s, msg);
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn file_delete(State(s): State<Shared>, Path((p, path)): Path<(String, String)>) -> ApiResult {
+    let msg = files::delete(&s.root, &p, &path)?;
+    after_change(&s, msg);
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn pack(State(s): State<Shared>, Path(p): Path<String>) -> ApiResult {
+    let root = s.root.clone();
+    let warnings = tokio::task::spawn_blocking(move || play::pack(&root, &p)).await??;
+    Ok(Json(json!({"warnings": warnings})))
 }
 
 async fn play_stop(State(s): State<Shared>) -> ApiResult {

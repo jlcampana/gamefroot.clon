@@ -6,6 +6,8 @@
 //!   games/<p>/src/data/game.json        título, jugadores, música...
 //!   games/<p>/src/data/characters/      personajes (jugador y enemigos)
 //!   games/<p>/src/data/anims/           animaciones empaquetadas (celdas de sprites.png)
+//!   games/<p>/assets/anims/             animaciones de cada sprite (de qué imágenes)
+//!   games/<p>/assets/behaviors.json     comportamientos y sus stats (para el editor de personajes)
 //!   games/<p>/src/data/levels/          niveles + index.json
 //!
 //! Un proyecto nuevo es una copia de plantillas/<plantilla>/.
@@ -212,6 +214,14 @@ pub fn load(root: &Path, name: &str) -> Result<Value> {
         "elements": read_json(&dir.join("assets/elements.json"))?,
         "characters": read_folder(&dir.join("src/data/characters"))?,
         "anims": read_folder(&dir.join("src/data/anims"))?,
+        "physics": read_folder(&dir.join("src/data/physics"))?,
+        "sprites": read_folder(&dir.join("assets/anims"))?,
+        "behaviors": read_json(&dir.join("assets/behaviors.json"))
+            .ok()
+            .and_then(|b| b.get("behaviors").cloned())
+            .unwrap_or(json!({})),
+        "music": crate::files::music(&dir),
+        "sounds": crate::files::sounds(&dir),
         "levels": level_names(&dir)?,
     }))
 }
