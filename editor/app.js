@@ -210,7 +210,7 @@ function markDirty() {
 }
 
 function updateTitle() {
-  document.title = `${S.dirty ? "● " : ""}${S.levelName || ""} · gamefroot.clon`;
+  document.title = `${S.dirty ? "● " : ""}${S.levelName || ""} · mapach.dev.games`;
   $("save").textContent = S.dirty ? "Guardar ●" : "Guardar";
 }
 
