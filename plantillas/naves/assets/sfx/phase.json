@@ -1,0 +1,13 @@
+{
+  "wave": "saw",
+  "freq": 140,
+  "slide": -0.6,
+  "attack": 0,
+  "sustain": 0.19407421614858156,
+  "punch": 0.44481268888223274,
+  "decay": 0.6064429751191811,
+  "lowpass": 1,
+  "volume": 0.7,
+  "vib_depth": 0.25,
+  "vib_speed": 9
+}

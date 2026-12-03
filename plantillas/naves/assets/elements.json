@@ -1,0 +1,65 @@
+{
+  "_doc": "Catálogo de elementos de nivel de este juego (lo empaqueta tools/pack-sprites.py). Dibujos de tools/gen-ships.py (CC0).",
+  "tile_size": 32,
+  "terrains": {
+    "rock": {
+      "label": "Roca",
+      "top": "tiles/rock_top.png",
+      "fill": "tiles/rock_fill.png"
+    }
+  },
+  "platforms": {},
+  "blocks": {},
+  "floors": {
+    "sea": {
+      "label": "Mar",
+      "image": "tiles/floor_sea.png"
+    },
+    "deep": {
+      "label": "Mar profundo",
+      "image": "tiles/floor_deep.png"
+    },
+    "sand": {
+      "label": "Arena",
+      "image": "tiles/floor_sand.png"
+    },
+    "island": {
+      "label": "Isla",
+      "image": "tiles/floor_island.png"
+    }
+  },
+  "decor": {
+    "cloud": {
+      "label": "Nube",
+      "image": "tiles/cloud.png"
+    },
+    "palm": {
+      "label": "Palmera",
+      "image": "tiles/palm.png"
+    },
+    "item_power": {
+      "label": "Mejora de arma (dibujo)",
+      "image": "tiles/item_power.png"
+    },
+    "item_bomb": {
+      "label": "Bomba (dibujo)",
+      "image": "tiles/item_bomb.png"
+    }
+  },
+  "objects": {
+    "power": {
+      "label": "Mejora de arma",
+      "w": 24,
+      "h": 24,
+      "decor": "item_power",
+      "pickup": "power"
+    },
+    "bomb": {
+      "label": "Bomba",
+      "w": 24,
+      "h": 24,
+      "decor": "item_bomb",
+      "pickup": "bomb"
+    }
+  }
+}

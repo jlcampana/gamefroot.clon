@@ -52,6 +52,7 @@ export function deleteFile(project, path) {
 export function status(text, error = false) {
   const el = $("status");
   el.textContent = text;
+  el.title = text;
   el.classList.toggle("error", error);
 }
 

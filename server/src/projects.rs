@@ -19,8 +19,24 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-/// La plantilla de los proyectos nuevos (plataformas, 640x360).
+/// La plantilla por defecto de los proyectos nuevos (plataformas, 640x360).
+/// Las demás: plantillas/arriba (vista desde arriba) y plantillas/naves
+/// (matamarcianos, autoscroll).
 pub const TEMPLATE: &str = "plataformas";
+
+/// Las plantillas que hay (carpetas de plantillas/ con un juego dentro).
+pub fn templates(root: &Path) -> Vec<String> {
+    let mut out: Vec<String> = fs::read_dir(root.join("plantillas"))
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .filter(|n| valid_name(n) && root.join("plantillas").join(n).join("src/main.lua").is_file())
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out
+}
 
 /// Nombres de carpeta y de nivel: minúsculas, números y _, empezando por letra.
 pub fn valid_name(s: &str) -> bool {
@@ -148,7 +164,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn create(root: &Path, name: &str, title: &str) -> Result<Summary> {
+pub fn create(root: &Path, name: &str, title: &str, template: Option<&str>) -> Result<Summary> {
     check(name, "nombre de proyecto")?;
     let title = title.trim();
     if title.is_empty() || title.chars().count() > 60 || title.contains(['\n', '\r']) {
@@ -158,7 +174,9 @@ pub fn create(root: &Path, name: &str, title: &str) -> Result<Summary> {
     if dir.exists() {
         bail!("ya existe games/{name}/");
     }
-    let template = root.join("plantillas").join(TEMPLATE);
+    let template = template.unwrap_or(TEMPLATE);
+    check(template, "nombre de plantilla")?;
+    let template = root.join("plantillas").join(template);
     if !template.join("src/main.lua").is_file() {
         bail!("falta la plantilla {}", template.display());
     }

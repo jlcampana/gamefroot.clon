@@ -1,0 +1,53 @@
+{
+  "name": "Conejo piloto",
+  "type": "player",
+  "behavior": "player",
+  "views": [
+    "autoscroll"
+  ],
+  "sprite": "nave",
+  "color": "white",
+  "size": {
+    "w": 20,
+    "h": 24
+  },
+  "shadow": {
+    "style": "pattern",
+    "size": "auto",
+    "opacity": 0.4,
+    "shrink_in_air": false
+  },
+  "anims": {
+    "idle": "idle",
+    "run": "idle",
+    "attack": "idle",
+    "hurt": "idle",
+    "land": "idle",
+    "left": "left",
+    "right": "right"
+  },
+  "controls": {
+    "move": true,
+    "jump": true,
+    "crouch": false,
+    "shoot": true
+  },
+  "lives": {
+    "easy": 5,
+    "normal": 3,
+    "hard": 2
+  },
+  "stats": {
+    "invuln_time": 2.0,
+    "shoot_cooldown": 0.09,
+    "bullet_speed": 720,
+    "bullet_damage": 1,
+    "shot_count": 2,
+    "shot_spread": 4,
+    "extra_life_every": 20000,
+    "max_lives": 9,
+    "bombs": 3,
+    "max_power": 4,
+    "bomb_damage": 20
+  }
+}

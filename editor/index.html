@@ -10,25 +10,25 @@
 <body>
 <header>
   <strong class="logo">mapach<span>.dev.games</span></strong>
-  <label>Proyecto <select id="project"></select></label>
+  <select id="project" title="Proyecto"></select>
   <button id="new-project" title="Crear un proyecto nuevo">＋</button>
-  <label>Nivel <select id="level"></select></label>
+  <select id="level" title="Nivel"></select>
   <button id="new-level" title="Crear un nivel nuevo">＋</button>
   <span class="sep"></span>
-  <button id="resources" title="Dibujos, música y sonidos del juego">🖼 Recursos</button>
-  <button id="characters" title="El jugador y los enemigos: cómo son y qué hacen">🧍 Personajes</button>
-  <button id="game-settings" title="Título, música del título, vidas...">⚙ Juego</button>
+  <button id="resources" title="Dibujos, música y sonidos del juego">🖼<span class="lbl"> Recursos</span></button>
+  <button id="characters" title="El jugador y los enemigos: cómo son y qué hacen">🧍<span class="lbl"> Personajes</span></button>
+  <button id="game-settings" title="Título, música del título, vidas...">⚙<span class="lbl"> Juego</span></button>
   <span class="sep"></span>
   <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
   <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
   <button id="save" title="Guardar (Ctrl+S)">Guardar</button>
   <button id="play" class="primary" title="Guardar y jugar este nivel">▶ Probar</button>
   <select id="play-mode" title="Dónde se juega">
-    <option value="window">en ventana</option>
-    <option value="web">en el navegador</option>
+    <option value="window">ventana</option>
+    <option value="web">navegador</option>
   </select>
-  <button id="export" title="Hacer el juego para otros ordenadores o la consola">Exportar…</button>
-  <button id="backup" title="Copia de seguridad en GitHub">☁ Copia</button>
+  <button id="export" title="Hacer el juego para otros ordenadores o la consola">⤓<span class="lbl"> Exportar</span></button>
+  <button id="backup" title="Copia de seguridad en GitHub">☁</button>
   <span id="status"></span>
 </header>
 
@@ -74,6 +74,7 @@
       <button type="button" id="layer-del">🗑 Borrar esta capa</button>
     </div>
     <p><button type="button" id="layer-add">＋ Capa de fondo (parallax)</button></p>
+    <div id="scroll-props" hidden></div>
     <div id="logic-props"></div>
     <h2>Salida del juego</h2>
     <pre id="log"></pre>

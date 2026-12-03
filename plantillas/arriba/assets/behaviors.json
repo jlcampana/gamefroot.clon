@@ -1,0 +1,1068 @@
+{
+  "_doc": "Catálogo de comportamientos para tools/character-editor.py. Lo lee solo el editor; el juego lee los personajes ya hechos (src/data/characters/). Formato en docs/tecnica/herramientas.md.",
+  "behaviors": {
+    "player": {
+      "label": "Jugador",
+      "type": "player",
+      "views": [
+        "side",
+        "top",
+        "autoscroll"
+      ],
+      "poses": {
+        "idle": "quieto",
+        "run": "correr / andar",
+        "jump": "subiendo",
+        "fall": "cayendo",
+        "land": "aterrizar",
+        "crouch": "agachado",
+        "attack": "disparar",
+        "hurt": "golpeado",
+        "left": "inclinarse a la izquierda (nave)",
+        "right": "inclinarse a la derecha (nave)",
+        "idle_up": "quieto, de espaldas (vista desde arriba)",
+        "idle_down": "quieto, de frente (vista desde arriba)",
+        "run_up": "andar hacia arriba (vista desde arriba)",
+        "run_down": "andar hacia abajo (vista desde arriba)"
+      },
+      "controls": {
+        "move": "moverse",
+        "jump": "saltar",
+        "crouch": "agacharse",
+        "shoot": "disparar"
+      },
+      "stats": {
+        "invuln_time": {
+          "label": "Invulnerable tras un golpe",
+          "min": 0,
+          "max": 5,
+          "step": 0.1,
+          "default": 1.5,
+          "unit": "s"
+        },
+        "shoot_cooldown": {
+          "label": "Tiempo entre disparos",
+          "min": 0.05,
+          "max": 2,
+          "step": 0.01,
+          "default": 0.18,
+          "unit": "s"
+        },
+        "bullet_speed": {
+          "label": "Velocidad de la bala",
+          "min": 50,
+          "max": 1500,
+          "step": 10,
+          "default": 440,
+          "unit": "px/s"
+        },
+        "bullet_damage": {
+          "label": "Daño de la bala",
+          "min": 1,
+          "max": 10,
+          "step": 1,
+          "default": 1,
+          "unit": "golpes"
+        },
+        "extra_life_every": {
+          "label": "Vida extra cada",
+          "min": 0,
+          "max": 50000,
+          "step": 500,
+          "default": 5000,
+          "unit": "puntos",
+          "help": "0 = nunca"
+        },
+        "max_lives": {
+          "label": "Vidas máximas",
+          "min": 1,
+          "max": 99,
+          "step": 1,
+          "default": 9
+        },
+        "shot_count": {
+          "label": "Balas por disparo",
+          "min": 1,
+          "max": 9,
+          "step": 1,
+          "default": 1,
+          "help": "solo en autoscroll: en abanico hacia delante"
+        },
+        "shot_spread": {
+          "label": "Abanico del disparo",
+          "min": 0,
+          "max": 90,
+          "step": 1,
+          "default": 12,
+          "unit": "°",
+          "help": "solo en autoscroll"
+        },
+        "bombs": {
+          "label": "Bombas al empezar",
+          "min": 0,
+          "max": 9,
+          "step": 1,
+          "default": 0,
+          "help": "matamarcianos: el botón del mapa lanza una"
+        },
+        "max_power": {
+          "label": "Niveles de arma",
+          "min": 1,
+          "max": 8,
+          "step": 1,
+          "default": 1,
+          "help": "matamarcianos: las mejoras \"power\" lo suben (+2 balas por nivel)"
+        },
+        "bomb_damage": {
+          "label": "Daño de la bomba",
+          "min": 1,
+          "max": 200,
+          "step": 1,
+          "default": 10
+        }
+      },
+      "lives": {
+        "label": "Vidas al empezar",
+        "min": 1,
+        "max": 99,
+        "step": 1,
+        "default": 3
+      },
+      "physics": {
+        "side": {
+          "run_speed": {
+            "label": "Velocidad corriendo",
+            "min": 20,
+            "max": 600,
+            "step": 5,
+            "default": 180,
+            "unit": "px/s"
+          },
+          "ground_accel": {
+            "label": "Aceleración en el suelo",
+            "min": 100,
+            "max": 8000,
+            "step": 50,
+            "default": 1800,
+            "unit": "px/s²"
+          },
+          "ground_decel": {
+            "label": "Frenada en el suelo",
+            "min": 100,
+            "max": 8000,
+            "step": 50,
+            "default": 2400,
+            "unit": "px/s²"
+          },
+          "air_accel": {
+            "label": "Control en el aire",
+            "min": 0,
+            "max": 8000,
+            "step": 50,
+            "default": 1200,
+            "unit": "px/s²"
+          },
+          "gravity": {
+            "label": "Gravedad",
+            "min": 100,
+            "max": 4000,
+            "step": 50,
+            "default": 1200,
+            "unit": "px/s²"
+          },
+          "jump_speed": {
+            "label": "Fuerza del salto",
+            "min": 100,
+            "max": 1500,
+            "step": 10,
+            "default": 520,
+            "unit": "px/s"
+          },
+          "jump_cut": {
+            "label": "Salto corto (al soltar)",
+            "min": 0,
+            "max": 1500,
+            "step": 10,
+            "default": 180,
+            "unit": "px/s"
+          },
+          "max_fall": {
+            "label": "Caída máxima",
+            "min": 50,
+            "max": 2000,
+            "step": 25,
+            "default": 600,
+            "unit": "px/s"
+          },
+          "coyote_time": {
+            "label": "Coyote time",
+            "min": 0,
+            "max": 0.3,
+            "step": 0.01,
+            "default": 0.08,
+            "unit": "s",
+            "help": "margen para saltar tras salir de un borde"
+          },
+          "jump_buffer": {
+            "label": "Jump buffer",
+            "min": 0,
+            "max": 0.3,
+            "step": 0.01,
+            "default": 0.1,
+            "unit": "s",
+            "help": "margen para pulsar saltar antes de tocar el suelo"
+          },
+          "air_jumps": {
+            "label": "Saltos en el aire",
+            "min": 0,
+            "max": 3,
+            "step": 1,
+            "default": 0,
+            "help": "1 = doble salto"
+          }
+        },
+        "top": {
+          "speed": {
+            "label": "Velocidad",
+            "min": 20,
+            "max": 600,
+            "step": 5,
+            "default": 160,
+            "unit": "px/s"
+          }
+        },
+        "autoscroll": {
+          "speed": {
+            "label": "Velocidad",
+            "min": 40,
+            "max": 600,
+            "step": 5,
+            "default": 240,
+            "unit": "px/s"
+          },
+          "focus_speed": {
+            "label": "Velocidad despacio",
+            "min": 20,
+            "max": 400,
+            "step": 5,
+            "default": 110,
+            "unit": "px/s",
+            "help": "manteniendo saltar: para esquivar con precisión"
+          }
+        }
+      }
+    },
+    "walker": {
+      "label": "Caminante (patrulla y se da la vuelta en paredes y bordes)",
+      "type": "enemy",
+      "views": [
+        "side"
+      ],
+      "poses": {
+        "walk": "andar",
+        "hurt": "golpeado"
+      },
+      "stats": {
+        "hp": {
+          "label": "Vida",
+          "min": 1,
+          "max": 50,
+          "step": 1,
+          "default": 1,
+          "unit": "golpes",
+          "help": "disparos que aguanta"
+        },
+        "points": {
+          "label": "Puntos",
+          "min": 0,
+          "max": 5000,
+          "step": 50,
+          "default": 100,
+          "help": "puntos al derrotarlo"
+        },
+        "damage": {
+          "label": "Daño",
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "default": 1,
+          "unit": "vidas",
+          "help": "vidas que quita al tocar al jugador"
+        },
+        "drop": {
+          "label": "Suelta al morir",
+          "default": "",
+          "choices": {
+            "": "nada",
+            "coin": "una moneda"
+          }
+        }
+      },
+      "physics": {
+        "side": {
+          "speed": {
+            "label": "Velocidad",
+            "min": 10,
+            "max": 400,
+            "step": 5,
+            "default": 70,
+            "unit": "px/s"
+          },
+          "gravity": {
+            "label": "Gravedad",
+            "min": 0,
+            "max": 4000,
+            "step": 50,
+            "default": 1200,
+            "unit": "px/s²"
+          },
+          "max_fall": {
+            "label": "Caída máxima",
+            "min": 50,
+            "max": 2000,
+            "step": 25,
+            "default": 600,
+            "unit": "px/s"
+          }
+        }
+      }
+    },
+    "flyer": {
+      "label": "Volador (patrulla ondulando, sin gravedad)",
+      "type": "enemy",
+      "views": [
+        "side"
+      ],
+      "poses": {
+        "fly": "volar",
+        "hurt": "golpeado"
+      },
+      "stats": {
+        "hp": {
+          "label": "Vida",
+          "min": 1,
+          "max": 50,
+          "step": 1,
+          "default": 1,
+          "unit": "golpes",
+          "help": "disparos que aguanta"
+        },
+        "points": {
+          "label": "Puntos",
+          "min": 0,
+          "max": 5000,
+          "step": 50,
+          "default": 100,
+          "help": "puntos al derrotarlo"
+        },
+        "damage": {
+          "label": "Daño",
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "default": 1,
+          "unit": "vidas",
+          "help": "vidas que quita al tocar al jugador"
+        },
+        "patrol": {
+          "label": "Distancia de patrulla",
+          "min": 20,
+          "max": 1000,
+          "step": 10,
+          "default": 120,
+          "unit": "px",
+          "help": "a cada lado del punto de inicio"
+        },
+        "drop": {
+          "label": "Suelta al morir",
+          "default": "",
+          "choices": {
+            "": "nada",
+            "coin": "una moneda"
+          }
+        }
+      },
+      "physics": {
+        "side": {
+          "speed": {
+            "label": "Velocidad",
+            "min": 10,
+            "max": 400,
+            "step": 5,
+            "default": 90,
+            "unit": "px/s"
+          },
+          "amplitude": {
+            "label": "Altura de la ondulación",
+            "min": 0,
+            "max": 200,
+            "step": 2,
+            "default": 32,
+            "unit": "px"
+          },
+          "wave_speed": {
+            "label": "Rapidez de la ondulación",
+            "min": 0,
+            "max": 15,
+            "step": 0.1,
+            "default": 3,
+            "unit": "rad/s"
+          }
+        }
+      }
+    },
+    "chaser": {
+      "label": "Perseguidor (va volando a por el jugador cuando lo ve)",
+      "type": "enemy",
+      "views": [
+        "side",
+        "top"
+      ],
+      "poses": {
+        "idle": "esperando",
+        "chase": "persiguiendo",
+        "hurt": "golpeado",
+        "chase_up": "perseguir hacia arriba (vista desde arriba)",
+        "chase_down": "perseguir hacia abajo (vista desde arriba)"
+      },
+      "stats": {
+        "hp": {
+          "label": "Vida",
+          "min": 1,
+          "max": 50,
+          "step": 1,
+          "default": 1,
+          "unit": "golpes",
+          "help": "disparos que aguanta"
+        },
+        "points": {
+          "label": "Puntos",
+          "min": 0,
+          "max": 5000,
+          "step": 50,
+          "default": 100,
+          "help": "puntos al derrotarlo"
+        },
+        "damage": {
+          "label": "Daño",
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "default": 1,
+          "unit": "vidas",
+          "help": "vidas que quita al tocar al jugador"
+        },
+        "sight": {
+          "label": "Visión",
+          "min": 20,
+          "max": 1500,
+          "step": 10,
+          "default": 280,
+          "unit": "px",
+          "help": "radio en el que ve al jugador"
+        },
+        "drop": {
+          "label": "Suelta al morir",
+          "default": "",
+          "choices": {
+            "": "nada",
+            "coin": "una moneda"
+          }
+        }
+      },
+      "physics": {
+        "side": {
+          "speed": {
+            "label": "Velocidad",
+            "min": 10,
+            "max": 400,
+            "step": 5,
+            "default": 90,
+            "unit": "px/s"
+          }
+        },
+        "top": {
+          "speed": {
+            "label": "Velocidad",
+            "min": 10,
+            "max": 400,
+            "step": 5,
+            "default": 90,
+            "unit": "px/s"
+          }
+        }
+      }
+    },
+    "guard": {
+      "label": "Guardia (patrulla, avisa y embiste)",
+      "type": "enemy",
+      "views": [
+        "side"
+      ],
+      "poses": {
+        "patrol": "patrullar",
+        "alert": "alerta (aviso)",
+        "charge": "embestir",
+        "recover": "aturdido",
+        "hurt": "golpeado"
+      },
+      "stats": {
+        "hp": {
+          "label": "Vida",
+          "min": 1,
+          "max": 50,
+          "step": 1,
+          "default": 1,
+          "unit": "golpes",
+          "help": "disparos que aguanta"
+        },
+        "points": {
+          "label": "Puntos",
+          "min": 0,
+          "max": 5000,
+          "step": 50,
+          "default": 100,
+          "help": "puntos al derrotarlo"
+        },
+        "damage": {
+          "label": "Daño",
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "default": 1,
+          "unit": "vidas",
+          "help": "vidas que quita al tocar al jugador"
+        },
+        "patrol": {
+          "label": "Distancia de patrulla",
+          "min": 20,
+          "max": 1000,
+          "step": 10,
+          "default": 160,
+          "unit": "px",
+          "help": "a cada lado del punto de inicio"
+        },
+        "sight": {
+          "label": "Visión",
+          "min": 20,
+          "max": 1500,
+          "step": 10,
+          "default": 300,
+          "unit": "px",
+          "help": "distancia a la que te ve, delante de él"
+        },
+        "sight_height": {
+          "label": "Altura de la visión",
+          "min": 10,
+          "max": 400,
+          "step": 5,
+          "default": 80,
+          "unit": "px",
+          "help": "diferencia de altura máxima para verte"
+        },
+        "alert_time": {
+          "label": "Tiempo de aviso",
+          "min": 0,
+          "max": 3,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "s",
+          "help": "lo que tarda en embestir tras verte"
+        },
+        "charge_time": {
+          "label": "Duración de la embestida",
+          "min": 0.1,
+          "max": 3,
+          "step": 0.05,
+          "default": 0.9,
+          "unit": "s"
+        },
+        "recover_time": {
+          "label": "Tiempo aturdido",
+          "min": 0,
+          "max": 5,
+          "step": 0.05,
+          "default": 1.2,
+          "unit": "s",
+          "help": "la ventana para atacarle"
+        },
+        "drop": {
+          "label": "Suelta al morir",
+          "default": "",
+          "choices": {
+            "": "nada",
+            "coin": "una moneda"
+          }
+        },
+        "shot_rate": {
+          "label": "Tiempo entre ráfagas",
+          "min": 0,
+          "max": 10,
+          "step": 0.05,
+          "default": 0,
+          "unit": "s",
+          "help": "0 = no dispara (lo normal; un jefe lo cambia en una fase)"
+        },
+        "shot_delay": {
+          "label": "Primera ráfaga a los",
+          "min": 0,
+          "max": 5,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "s",
+          "help": "desde que aparece en pantalla"
+        },
+        "shot_pattern": {
+          "label": "Patrón de disparo",
+          "default": "aimed",
+          "choices": {
+            "aimed": "apuntado al jugador",
+            "fan": "abanico fijo",
+            "ring": "anillo",
+            "spiral": "espiral"
+          }
+        },
+        "shot_count": {
+          "label": "Balas por ráfaga",
+          "min": 1,
+          "max": 36,
+          "step": 1,
+          "default": 1
+        },
+        "shot_spread": {
+          "label": "Abanico",
+          "min": 0,
+          "max": 180,
+          "step": 1,
+          "default": 30,
+          "unit": "°",
+          "help": "apuntado y abanico"
+        },
+        "shot_angle": {
+          "label": "Dirección",
+          "min": 0,
+          "max": 359,
+          "step": 1,
+          "default": 90,
+          "unit": "°",
+          "help": "abanico, anillo y espiral: 0 = derecha, 90 = abajo"
+        },
+        "shot_spin": {
+          "label": "Giro de la espiral",
+          "min": -360,
+          "max": 360,
+          "step": 5,
+          "default": 90,
+          "unit": "°/s"
+        },
+        "shot_speed": {
+          "label": "Velocidad de las balas",
+          "min": 40,
+          "max": 600,
+          "step": 5,
+          "default": 160,
+          "unit": "px/s"
+        }
+      },
+      "physics": {
+        "side": {
+          "speed": {
+            "label": "Velocidad",
+            "min": 10,
+            "max": 400,
+            "step": 5,
+            "default": 50,
+            "unit": "px/s"
+          },
+          "gravity": {
+            "label": "Gravedad",
+            "min": 0,
+            "max": 4000,
+            "step": 50,
+            "default": 1200,
+            "unit": "px/s²"
+          },
+          "max_fall": {
+            "label": "Caída máxima",
+            "min": 50,
+            "max": 2000,
+            "step": 25,
+            "default": 600,
+            "unit": "px/s"
+          },
+          "charge_speed": {
+            "label": "Velocidad de embestida",
+            "min": 10,
+            "max": 1200,
+            "step": 10,
+            "default": 300,
+            "unit": "px/s"
+          }
+        }
+      }
+    },
+    "sentinel": {
+      "label": "Centinela (patrulla una ruta, ve con un cono, da la alarma)",
+      "type": "enemy",
+      "views": [
+        "top"
+      ],
+      "poses": {
+        "idle": "quieto",
+        "walk": "andando",
+        "alert": "alerta",
+        "hurt": "golpeado",
+        "walk_up": "andar hacia arriba",
+        "walk_down": "andar hacia abajo",
+        "idle_up": "quieto, de espaldas",
+        "idle_down": "quieto, de frente"
+      },
+      "stats": {
+        "hp": {
+          "label": "Vida",
+          "min": 1,
+          "max": 50,
+          "step": 1,
+          "default": 3,
+          "unit": "golpes",
+          "help": "disparos que aguanta"
+        },
+        "points": {
+          "label": "Puntos",
+          "min": 0,
+          "max": 5000,
+          "step": 50,
+          "default": 500,
+          "help": "puntos al derrotarlo"
+        },
+        "damage": {
+          "label": "Daño",
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "default": 1,
+          "unit": "vidas",
+          "help": "vidas que quita al tocar al jugador"
+        },
+        "sight": {
+          "label": "Visión",
+          "min": 20,
+          "max": 1500,
+          "step": 10,
+          "default": 260,
+          "unit": "px",
+          "help": "distancia a la que ve (dentro de su cono)"
+        },
+        "fov": {
+          "label": "Apertura del cono",
+          "min": 10,
+          "max": 180,
+          "step": 5,
+          "default": 70,
+          "unit": "°",
+          "help": "lo abierto que es su campo de visión"
+        },
+        "hearing": {
+          "label": "Oído",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "default": 1,
+          "help": "1 = va a mirar si oye un disparo; 0 = sordo"
+        },
+        "pathfind": {
+          "label": "Rodea las paredes",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "default": 1,
+          "help": "1 = busca un camino alrededor de las paredes; 0 = va en línea recta (y se atasca)"
+        },
+        "drop": {
+          "label": "Suelta al morir",
+          "default": "",
+          "choices": {
+            "": "nada",
+            "coin": "una moneda"
+          }
+        }
+      },
+      "physics": {
+        "top": {
+          "speed": {
+            "label": "Velocidad (patrulla)",
+            "min": 10,
+            "max": 400,
+            "step": 5,
+            "default": 60,
+            "unit": "px/s"
+          },
+          "alert_speed": {
+            "label": "Velocidad (alerta)",
+            "min": 10,
+            "max": 400,
+            "step": 5,
+            "default": 150,
+            "unit": "px/s"
+          }
+        }
+      }
+    },
+    "path": {
+      "label": "Trayectoria (oleadas de naves)",
+      "type": "enemy",
+      "views": [
+        "autoscroll"
+      ],
+      "poses": {
+        "idle": "volando",
+        "left": "girando a la izquierda",
+        "right": "girando a la derecha",
+        "hurt": "golpeado"
+      },
+      "stats": {
+        "hp": {
+          "label": "Vida",
+          "min": 1,
+          "max": 200,
+          "step": 1,
+          "default": 1,
+          "unit": "golpes"
+        },
+        "points": {
+          "label": "Puntos",
+          "min": 0,
+          "max": 20000,
+          "step": 50,
+          "default": 100
+        },
+        "damage": {
+          "label": "Daño al tocar",
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "default": 1,
+          "unit": "vidas"
+        },
+        "after": {
+          "label": "Al acabar la trayectoria",
+          "default": "leave",
+          "choices": {
+            "leave": "sigue recto y se va",
+            "dive": "se lanza hacia el jugador",
+            "stay": "se queda"
+          }
+        },
+        "shot_rate": {
+          "label": "Tiempo entre ráfagas",
+          "min": 0,
+          "max": 10,
+          "step": 0.05,
+          "default": 0,
+          "unit": "s",
+          "help": "0 = no dispara"
+        },
+        "shot_delay": {
+          "label": "Primera ráfaga a los",
+          "min": 0,
+          "max": 5,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "s",
+          "help": "desde que aparece en pantalla"
+        },
+        "shot_pattern": {
+          "label": "Patrón de disparo",
+          "default": "aimed",
+          "choices": {
+            "aimed": "apuntado al jugador",
+            "fan": "abanico fijo",
+            "ring": "anillo",
+            "spiral": "espiral"
+          }
+        },
+        "shot_count": {
+          "label": "Balas por ráfaga",
+          "min": 1,
+          "max": 36,
+          "step": 1,
+          "default": 1
+        },
+        "shot_spread": {
+          "label": "Abanico",
+          "min": 0,
+          "max": 180,
+          "step": 1,
+          "default": 30,
+          "unit": "°",
+          "help": "apuntado y abanico"
+        },
+        "shot_angle": {
+          "label": "Dirección",
+          "min": 0,
+          "max": 359,
+          "step": 1,
+          "default": 90,
+          "unit": "°",
+          "help": "abanico, anillo y espiral: 0 = derecha, 90 = abajo"
+        },
+        "shot_spin": {
+          "label": "Giro de la espiral",
+          "min": -360,
+          "max": 360,
+          "step": 5,
+          "default": 90,
+          "unit": "°/s"
+        },
+        "shot_speed": {
+          "label": "Velocidad de las balas",
+          "min": 40,
+          "max": 600,
+          "step": 5,
+          "default": 160,
+          "unit": "px/s"
+        },
+        "drop": {
+          "label": "Suelta al morir",
+          "default": "",
+          "choices": {
+            "": "nada",
+            "coin": "una moneda",
+            "power": "mejora de arma",
+            "bomb": "bomba"
+          }
+        }
+      },
+      "physics": {
+        "autoscroll": {
+          "speed": {
+            "label": "Velocidad",
+            "min": 20,
+            "max": 600,
+            "step": 5,
+            "default": 160,
+            "unit": "px/s"
+          }
+        }
+      }
+    },
+    "turret": {
+      "label": "Torreta (fija, dispara)",
+      "type": "enemy",
+      "views": [
+        "autoscroll",
+        "top",
+        "side"
+      ],
+      "poses": {
+        "idle": "quieta",
+        "hurt": "golpeada"
+      },
+      "stats": {
+        "hp": {
+          "label": "Vida",
+          "min": 1,
+          "max": 200,
+          "step": 1,
+          "default": 4,
+          "unit": "golpes"
+        },
+        "points": {
+          "label": "Puntos",
+          "min": 0,
+          "max": 20000,
+          "step": 50,
+          "default": 300
+        },
+        "damage": {
+          "label": "Daño al tocar",
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "default": 1,
+          "unit": "vidas"
+        },
+        "shot_rate": {
+          "label": "Tiempo entre ráfagas",
+          "min": 0,
+          "max": 10,
+          "step": 0.05,
+          "default": 1.4,
+          "unit": "s",
+          "help": "0 = no dispara"
+        },
+        "shot_delay": {
+          "label": "Primera ráfaga a los",
+          "min": 0,
+          "max": 5,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "s",
+          "help": "desde que aparece en pantalla"
+        },
+        "shot_pattern": {
+          "label": "Patrón de disparo",
+          "default": "aimed",
+          "choices": {
+            "aimed": "apuntado al jugador",
+            "fan": "abanico fijo",
+            "ring": "anillo",
+            "spiral": "espiral"
+          }
+        },
+        "shot_count": {
+          "label": "Balas por ráfaga",
+          "min": 1,
+          "max": 36,
+          "step": 1,
+          "default": 1
+        },
+        "shot_spread": {
+          "label": "Abanico",
+          "min": 0,
+          "max": 180,
+          "step": 1,
+          "default": 30,
+          "unit": "°",
+          "help": "apuntado y abanico"
+        },
+        "shot_angle": {
+          "label": "Dirección",
+          "min": 0,
+          "max": 359,
+          "step": 1,
+          "default": 90,
+          "unit": "°",
+          "help": "abanico, anillo y espiral: 0 = derecha, 90 = abajo"
+        },
+        "shot_spin": {
+          "label": "Giro de la espiral",
+          "min": -360,
+          "max": 360,
+          "step": 5,
+          "default": 90,
+          "unit": "°/s"
+        },
+        "shot_speed": {
+          "label": "Velocidad de las balas",
+          "min": 40,
+          "max": 600,
+          "step": 5,
+          "default": 160,
+          "unit": "px/s"
+        },
+        "drop": {
+          "label": "Suelta al morir",
+          "default": "",
+          "choices": {
+            "": "nada",
+            "coin": "una moneda",
+            "power": "mejora de arma",
+            "bomb": "bomba"
+          }
+        }
+      },
+      "physics": {}
+    }
+  }
+}

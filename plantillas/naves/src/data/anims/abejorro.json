@@ -1,0 +1,20 @@
+{
+  "cell": 128,
+  "anchor_x": 64,
+  "foot_y": 123,
+  "anims": {
+    "idle": {
+      "frames": [
+        1,
+        2
+      ],
+      "fps": 8,
+      "loop": true
+    }
+  },
+  "top_y": 89,
+  "footprint": {
+    "side": 30,
+    "top": 46
+  }
+}

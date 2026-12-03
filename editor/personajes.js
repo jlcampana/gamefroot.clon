@@ -10,7 +10,7 @@ import {
 } from "./comun.js";
 import { editImage } from "./pixel.js";
 
-const VIEWS = { side: "lateral (plataformas)", top: "desde arriba" };
+const VIEWS = { side: "lateral (plataformas)", top: "desde arriba", autoscroll: "naves (la pantalla avanza)" };
 const FRAME_SIZES = [[16, 16], [24, 24], [32, 32], [32, 40], [32, 48], [48, 48], [64, 64], [96, 96], [128, 128]];
 
 let ctx = null;

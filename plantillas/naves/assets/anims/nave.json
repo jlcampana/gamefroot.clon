@@ -1,0 +1,44 @@
+{
+  "source": "assets/ships/nave",
+  "scale": 1,
+  "anchor": {
+    "x": 64,
+    "y": 118
+  },
+  "preview_box": {
+    "w": 20,
+    "h": 24
+  },
+  "animations": {
+    "idle": {
+      "fps": 12,
+      "loop": true,
+      "frames": [
+        {
+          "file": "idle_1.png"
+        },
+        {
+          "file": "idle_2.png"
+        }
+      ]
+    },
+    "left": {
+      "fps": 12,
+      "loop": true,
+      "frames": [
+        {
+          "file": "left_1.png"
+        }
+      ]
+    },
+    "right": {
+      "fps": 12,
+      "loop": true,
+      "frames": [
+        {
+          "file": "right_1.png"
+        }
+      ]
+    }
+  }
+}

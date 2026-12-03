@@ -1,0 +1,26 @@
+{
+  "source": "assets/ships/nodriza",
+  "scale": 1,
+  "anchor": {
+    "x": 64,
+    "y": 120
+  },
+  "preview_box": {
+    "w": 104,
+    "h": 88
+  },
+  "animations": {
+    "idle": {
+      "fps": 3,
+      "loop": true,
+      "frames": [
+        {
+          "file": "idle_1.png"
+        },
+        {
+          "file": "idle_2.png"
+        }
+      ]
+    }
+  }
+}

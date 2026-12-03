@@ -1,0 +1,12 @@
+{
+  "wave": "triangle",
+  "freq": 403.3038082966803,
+  "slide": 2.167836054014776,
+  "duty": 0.4,
+  "attack": 0,
+  "sustain": 0.12792174316930977,
+  "decay": 0.4,
+  "vib_depth": 0.06,
+  "vib_speed": 8,
+  "volume": 0.5
+}

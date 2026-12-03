@@ -1,0 +1,578 @@
+{
+ "tile_size": 32,
+ "tiles": {
+  "grass:top": [
+   306,
+   398
+  ],
+  "grass:fill": [
+   68,
+   398
+  ],
+  "grass:slope_r": [
+   204,
+   398
+  ],
+  "grass:slope_l": [
+   102,
+   398
+  ],
+  "grass:slope_r_low": [
+   272,
+   398
+  ],
+  "grass:slope_r_high": [
+   238,
+   398
+  ],
+  "grass:slope_l_high": [
+   136,
+   398
+  ],
+  "grass:slope_l_low": [
+   170,
+   398
+  ],
+  "stone:top": [
+   170,
+   432
+  ],
+  "stone:fill": [
+   952,
+   398
+  ],
+  "stone:slope_r": [
+   68,
+   432
+  ],
+  "stone:slope_l": [
+   986,
+   398
+  ],
+  "stone:slope_r_low": [
+   136,
+   432
+  ],
+  "stone:slope_r_high": [
+   102,
+   432
+  ],
+  "stone:slope_l_high": [
+   0,
+   432
+  ],
+  "stone:slope_l_low": [
+   34,
+   432
+  ],
+  "sand:top": [
+   646,
+   398
+  ],
+  "sand:fill": [
+   408,
+   398
+  ],
+  "sand:slope_r": [
+   544,
+   398
+  ],
+  "sand:slope_l": [
+   442,
+   398
+  ],
+  "sand:slope_r_low": [
+   612,
+   398
+  ],
+  "sand:slope_r_high": [
+   578,
+   398
+  ],
+  "sand:slope_l_high": [
+   476,
+   398
+  ],
+  "sand:slope_l_low": [
+   510,
+   398
+  ],
+  "snow:top": [
+   918,
+   398
+  ],
+  "snow:fill": [
+   680,
+   398
+  ],
+  "snow:slope_r": [
+   816,
+   398
+  ],
+  "snow:slope_l": [
+   714,
+   398
+  ],
+  "snow:slope_r_low": [
+   884,
+   398
+  ],
+  "snow:slope_r_high": [
+   850,
+   398
+  ],
+  "snow:slope_l_high": [
+   748,
+   398
+  ],
+  "snow:slope_l_low": [
+   782,
+   398
+  ],
+  "brick:top": [
+   968,
+   256
+  ],
+  "brick:fill": [
+   730,
+   256
+  ],
+  "brick:slope_r": [
+   866,
+   256
+  ],
+  "brick:slope_l": [
+   764,
+   256
+  ],
+  "brick:slope_r_low": [
+   934,
+   256
+  ],
+  "brick:slope_r_high": [
+   900,
+   256
+  ],
+  "brick:slope_l_high": [
+   798,
+   256
+  ],
+  "brick:slope_l_low": [
+   832,
+   256
+  ],
+  "wood": [
+   238,
+   432
+  ],
+  "crate": [
+   0,
+   398
+  ],
+  "meadow": [
+   340,
+   398
+  ],
+  "flagstone": [
+   34,
+   398
+  ],
+  "planks": [
+   374,
+   398
+  ],
+  "tallgrass": [
+   204,
+   432
+  ]
+ },
+ "images": {
+  "cloud": [
+   626,
+   256,
+   76,
+   46
+  ],
+  "mountain": [
+   0,
+   256,
+   256,
+   140
+  ],
+  "hill": [
+   366,
+   256,
+   192,
+   88
+  ],
+  "tree": [
+   307,
+   256,
+   57,
+   94
+  ],
+  "bush": [
+   272,
+   432,
+   57,
+   31
+  ],
+  "flag": [
+   258,
+   256,
+   47,
+   126
+  ],
+  "map_scroll": [
+   503,
+   432,
+   26,
+   24
+  ],
+  "compass": [
+   477,
+   432,
+   24,
+   24
+  ],
+  "bench": [
+   331,
+   432,
+   60,
+   28
+  ],
+  "upgrade_jump": [
+   421,
+   432,
+   26,
+   26
+  ],
+  "upgrade_shoot": [
+   449,
+   432,
+   26,
+   26
+  ],
+  "upgrade_crouch": [
+   393,
+   432,
+   26,
+   26
+  ],
+  "key_red": [
+   682,
+   432,
+   27,
+   15
+  ],
+  "key_blue": [
+   653,
+   432,
+   27,
+   15
+  ],
+  "savepoint": [
+   704,
+   256,
+   24,
+   46
+  ],
+  "keycard_1": [
+   551,
+   432,
+   24,
+   16
+  ],
+  "keycard_2": [
+   577,
+   432,
+   24,
+   16
+  ],
+  "keycard_3": [
+   603,
+   432,
+   24,
+   16
+  ],
+  "ration": [
+   629,
+   432,
+   22,
+   16
+  ],
+  "coin": [
+   531,
+   432,
+   18,
+   18
+  ],
+  "shop": [
+   560,
+   256,
+   64,
+   80
+  ]
+ },
+ "terrains": {
+  "grass": {
+   "label": "Hierba",
+   "top": "tiles/grass_top.png",
+   "fill": "tiles/grass_fill.png"
+  },
+  "stone": {
+   "label": "Piedra",
+   "top": "tiles/stone_top.png",
+   "fill": "tiles/stone_fill.png"
+  },
+  "sand": {
+   "label": "Arena",
+   "top": "tiles/sand_top.png",
+   "fill": "tiles/sand_fill.png"
+  },
+  "snow": {
+   "label": "Nieve",
+   "top": "tiles/snow_top.png",
+   "fill": "tiles/snow_fill.png"
+  },
+  "brick": {
+   "label": "Ladrillo",
+   "top": "tiles/brick_top.png",
+   "fill": "tiles/brick_fill.png"
+  }
+ },
+ "platforms": {
+  "wood": {
+   "label": "Plataforma de madera",
+   "image": "tiles/platform_wood.png"
+  }
+ },
+ "blocks": {
+  "crate": {
+   "label": "Caja",
+   "image": "tiles/crate.png"
+  }
+ },
+ "floors": {
+  "meadow": {
+   "label": "Suelo: pradera",
+   "image": "tiles/floor_meadow.png"
+  },
+  "flagstone": {
+   "label": "Suelo: losas",
+   "image": "tiles/floor_flagstone.png"
+  },
+  "planks": {
+   "label": "Suelo: tablones",
+   "image": "tiles/floor_planks.png"
+  },
+  "tallgrass": {
+   "label": "Suelo: hierba alta (esconde)",
+   "image": "tiles/floor_tallgrass.png",
+   "hide": true
+  }
+ },
+ "decor": {
+  "cloud": {
+   "label": "Nube",
+   "image": "tiles/cloud.png"
+  },
+  "mountain": {
+   "label": "Montaña",
+   "image": "tiles/mountain.png"
+  },
+  "hill": {
+   "label": "Colina",
+   "image": "tiles/hill.png"
+  },
+  "tree": {
+   "label": "Árbol",
+   "image": "tiles/tree.png"
+  },
+  "bush": {
+   "label": "Arbusto",
+   "image": "tiles/bush.png"
+  },
+  "flag": {
+   "label": "Bandera",
+   "image": "tiles/flag.png"
+  },
+  "map_scroll": {
+   "label": "Mapa (dibujo)",
+   "image": "tiles/map_scroll.png"
+  },
+  "compass": {
+   "label": "Brújula (dibujo)",
+   "image": "tiles/compass.png"
+  },
+  "bench": {
+   "label": "Banco (dibujo)",
+   "image": "tiles/bench.png"
+  },
+  "upgrade_jump": {
+   "label": "Mejora (dibujo): salto",
+   "image": "tiles/upgrade_jump.png"
+  },
+  "upgrade_shoot": {
+   "label": "Mejora (dibujo): disparo",
+   "image": "tiles/upgrade_shoot.png"
+  },
+  "upgrade_crouch": {
+   "label": "Mejora (dibujo): agacharse",
+   "image": "tiles/upgrade_crouch.png"
+  },
+  "key_red": {
+   "label": "Llave roja (dibujo)",
+   "image": "tiles/key_red.png"
+  },
+  "key_blue": {
+   "label": "Llave azul (dibujo)",
+   "image": "tiles/key_blue.png"
+  },
+  "savepoint": {
+   "label": "Punto de guardado (dibujo)",
+   "image": "tiles/savepoint.png"
+  },
+  "keycard_1": {
+   "label": "Tarjeta 1 (dibujo)",
+   "image": "tiles/keycard_1.png"
+  },
+  "keycard_2": {
+   "label": "Tarjeta 2 (dibujo)",
+   "image": "tiles/keycard_2.png"
+  },
+  "keycard_3": {
+   "label": "Tarjeta 3 (dibujo)",
+   "image": "tiles/keycard_3.png"
+  },
+  "ration": {
+   "label": "Ración (dibujo)",
+   "image": "tiles/ration.png"
+  },
+  "coin": {
+   "label": "Moneda (dibujo)",
+   "image": "tiles/coin.png"
+  },
+  "shop": {
+   "label": "Puesto del vendedor (dibujo)",
+   "image": "tiles/shop.png"
+  }
+ },
+ "objects": {
+  "goal": {
+   "label": "Meta",
+   "w": 48,
+   "h": 128,
+   "decor": "flag",
+   "unique": true
+  },
+  "map": {
+   "label": "Mapa del nivel",
+   "w": 32,
+   "h": 32,
+   "decor": "map_scroll",
+   "pickup": "map",
+   "unique": true
+  },
+  "compass": {
+   "label": "Brújula",
+   "w": 32,
+   "h": 32,
+   "decor": "compass",
+   "pickup": "compass",
+   "unique": true
+  },
+  "bench": {
+   "label": "Banco (descansar)",
+   "w": 64,
+   "h": 32,
+   "decor": "bench",
+   "rest": true
+  },
+  "upgrade_double_jump": {
+   "label": "Mejora: doble salto",
+   "w": 32,
+   "h": 32,
+   "decor": "upgrade_jump",
+   "pickup": "ability:double_jump"
+  },
+  "upgrade_shoot": {
+   "label": "Mejora: disparar",
+   "w": 32,
+   "h": 32,
+   "decor": "upgrade_shoot",
+   "pickup": "ability:shoot"
+  },
+  "upgrade_crouch": {
+   "label": "Mejora: agacharse",
+   "w": 32,
+   "h": 32,
+   "decor": "upgrade_crouch",
+   "pickup": "ability:crouch"
+  },
+  "key_red": {
+   "label": "Llave roja",
+   "w": 32,
+   "h": 32,
+   "decor": "key_red",
+   "pickup": "ability:key_red"
+  },
+  "key_blue": {
+   "label": "Llave azul",
+   "w": 32,
+   "h": 32,
+   "decor": "key_blue",
+   "pickup": "ability:key_blue"
+  },
+  "savepoint": {
+   "label": "Punto de guardado",
+   "w": 32,
+   "h": 48,
+   "decor": "savepoint",
+   "save": true
+  },
+  "keycard_1": {
+   "label": "Tarjeta de nivel 1",
+   "w": 32,
+   "h": 32,
+   "decor": "keycard_1",
+   "pickup": "ability:key_card1"
+  },
+  "keycard_2": {
+   "label": "Tarjeta de nivel 2",
+   "w": 32,
+   "h": 32,
+   "decor": "keycard_2",
+   "pickup": "ability:key_card2"
+  },
+  "keycard_3": {
+   "label": "Tarjeta de nivel 3",
+   "w": 32,
+   "h": 32,
+   "decor": "keycard_3",
+   "pickup": "ability:key_card3"
+  },
+  "ration": {
+   "label": "Ración (+1 vida)",
+   "w": 32,
+   "h": 32,
+   "decor": "ration",
+   "pickup": "life"
+  },
+  "coin": {
+   "label": "Moneda",
+   "w": 20,
+   "h": 20,
+   "decor": "coin",
+   "pickup": "coin",
+   "value": 1
+  },
+  "shop": {
+   "label": "Vendedor (tienda)",
+   "w": 64,
+   "h": 80,
+   "decor": "shop",
+   "shop": true
+  }
+ }
+}

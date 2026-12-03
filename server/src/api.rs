@@ -1,7 +1,7 @@
 //! Las rutas HTTP.
 //!
 //!   GET  /api/projects                          lista
-//!   POST /api/projects {name, title}            crea (copia de la plantilla)
+//!   POST /api/projects {name, title, template?} crea (copia de la plantilla)
 //!   GET  /api/projects/{p}                      todo lo que usa el editor
 //!   GET  /api/projects/{p}/levels/{l}           un nivel
 //!   PUT  /api/projects/{p}/levels/{l}           guarda (o crea) un nivel
@@ -114,6 +114,7 @@ pub fn router(state: Shared, password: Option<String>) -> Router {
 async fn list(State(s): State<Shared>) -> ApiResult {
     Ok(Json(json!({
         "projects": projects::list(&s.root)?,
+        "templates": projects::templates(&s.root),
         "playing": s.player.current(),
     })))
 }
@@ -122,10 +123,11 @@ async fn list(State(s): State<Shared>) -> ApiResult {
 struct NewProject {
     name: String,
     title: String,
+    template: Option<String>,
 }
 
 async fn create(State(s): State<Shared>, Json(body): Json<NewProject>) -> ApiResult {
-    let made = projects::create(&s.root, &body.name, &body.title)?;
+    let made = projects::create(&s.root, &body.name, &body.title, body.template.as_deref())?;
     after_change(&s, format!("Proyecto nuevo: {}", made.name));
     Ok(Json(json!(made)))
 }

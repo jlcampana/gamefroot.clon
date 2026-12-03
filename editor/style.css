@@ -18,8 +18,11 @@ header {
 }
 .logo { font-size: 16px; margin-right: 8px; }
 .logo span { color: var(--accent); }
-.sep { flex: 1; }
-#status { min-width: 180px; color: var(--muted); font-size: 13px; }
+.sep { width: 6px; }
+#status { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header { gap: 6px; }
+header select#project { max-width: 210px; }
+header button { padding: 4px 7px; }
 #status.error { color: var(--danger); }
 
 button, select, input {
@@ -188,4 +191,15 @@ dialog.trig-dialog { width: min(96vw, 720px); }
 .trig-action input[type=number], .trig-when input[type=number] { width: 70px; margin: 0; }
 .trig-opts { flex-wrap: wrap; gap: 14px; }
 .trig-opts select { width: auto; }
-dialog menu .sep { flex: 1; }
+dialog menu .sep { width: 6px; }
+
+/* Oleadas (naves) */
+#scroll-props label { margin-bottom: 4px; }
+.wave { background: #2d313b; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.wave-head { justify-content: space-between; align-items: center; }
+.wave-head button { padding: 0 6px; }
+.wave .row label { flex: 1; }
+
+/* Cabecera en una fila: en pantallas estrechas, solo los iconos */
+@media (max-width: 1500px) { header .lbl { display: none; } header button { min-width: 34px; } }
+#play-mode { width: 104px; }

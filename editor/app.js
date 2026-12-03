@@ -96,10 +96,13 @@ function viewMode() {
 
 /** Secciones de baldosas que tienen sentido en la vista del nivel. */
 function tileSections() {
-  return viewMode() === "top"
-    ? [["terrains", "Muros"], ["blocks", "Bloques"], ["floors", "Suelos"]]
-    : [["terrains", "Terrenos"], ["platforms", "Plataformas"], ["blocks", "Bloques"]];
+  if (viewMode() === "top") return [["terrains", "Muros"], ["blocks", "Bloques"], ["floors", "Suelos"]];
+  if (viewMode() === "autoscroll") return [["floors", "Fondo"], ["terrains", "Paredes"], ["blocks", "Bloques"]];
+  return [["terrains", "Terrenos"], ["platforms", "Plataformas"], ["blocks", "Bloques"]];
 }
+
+const VIEW_NAMES = { side: "plataformas (de lado)", top: "desde arriba", autoscroll: "naves (la pantalla avanza sola)" };
+const TEMPLATE_NAMES = { plataformas: "Plataformas (de lado)", arriba: "Aventura (desde arriba)", naves: "Naves (matamarcianos)" };
 
 function tileElement(id) {
   for (const sec of ["terrains", "platforms", "blocks", "floors"]) {
@@ -436,6 +439,7 @@ function draw() {
   ctx.globalAlpha = fg;
   drawDecor(true);
   ctx.globalAlpha = 1;
+  drawWaves();
   if (!currentLayer()) {
     const d = S.drag;
     Logic.draw(ctx, d?.logic && d.b ? { brush: d.brush, a: d.a, b: d.b } : null);
@@ -994,7 +998,101 @@ function fillProps() {
   music.value = lv.music || "";
   $("lv-show-title").checked = !!lv.show_title;
   fillLayers();
+  fillScroll();
   Logic.renderProps();
+}
+
+// --- Naves: avance de la pantalla y oleadas (core/waves.lua, docs/tecnica/autoscroll.md) ---
+
+const PATHS = { straight: "en línea recta", sine: "haciendo eses", dive: "entra y se para", loop: "da una vuelta", swoop: "baja en curva" };
+const AFTER = { leave: "sigue y se va", dive: "se lanza hacia el jugador", stay: "se queda disparando" };
+const DIRECTIONS = { right: "hacia la derecha", left: "hacia la izquierda", up: "hacia arriba", down: "hacia abajo" };
+
+function fillScroll() {
+  const box = $("scroll-props");
+  const on = viewMode() === "autoscroll";
+  box.hidden = !on;
+  if (!on) { box.replaceChildren(); return; }
+  const v = S.level.view;
+  const sel = (obj, value, onchange) => {
+    const s = document.createElement("select");
+    s.innerHTML = Object.entries(obj).map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
+    s.value = value;
+    s.addEventListener("change", () => changeProp(() => onchange(s.value)));
+    return s;
+  };
+  const num = (value, min, max, step, onchange) => {
+    const i = Object.assign(document.createElement("input"), { type: "number", min, max, step, value });
+    i.addEventListener("change", () => changeProp(() => onchange(Math.max(min, Math.min(max, Number(i.value) || 0)))));
+    return i;
+  };
+  const label = (text, input) => { const l = document.createElement("label"); l.append(text, input); return l; };
+  const enemies = Object.fromEntries(Object.entries(S.project.characters)
+    .filter(([, c]) => c.type !== "player" && (c.views || []).includes("autoscroll")).map(([id, c]) => [id, c.name || id]));
+  const waves = (S.level.waves ||= []);
+  const parts = [
+    Object.assign(document.createElement("h2"), { textContent: "La pantalla avanza" }),
+    label("Hacia", sel(DIRECTIONS, v.direction || "right", (x) => { v.direction = x; })),
+    label("Velocidad (px/s)", num(v.speed ?? 40, 5, 400, 5, (x) => { v.speed = x; })),
+    Object.assign(document.createElement("h2"), { textContent: "Oleadas de enemigos" }),
+  ];
+  if (!Object.keys(enemies).length) parts.push(Object.assign(document.createElement("p"), { className: "small", textContent: "No hay enemigos de naves: créalos en 🧍 Personajes (qué hace: Trayectoria)." }));
+  waves.forEach((w, i) => {
+    const card = document.createElement("div");
+    card.className = "wave";
+    const del = Object.assign(document.createElement("button"), { type: "button", textContent: "🗑", title: "Quitar esta oleada" });
+    del.addEventListener("click", () => changeProp(() => { waves.splice(i, 1); fillScroll(); }));
+    const head = document.createElement("div");
+    head.className = "row wave-head";
+    head.append(Object.assign(document.createElement("b"), { textContent: `Oleada ${i + 1}` }), del);
+    const row = (...els) => { const r = document.createElement("div"); r.className = "row"; r.append(...els); return r; };
+    card.append(head,
+      label("Sale a los (px recorridos)", num(w.at ?? 0, 0, 100000, 10, (x) => { w.at = x; })),
+      label("Enemigo", sel(enemies, w.enemy, (x) => { w.enemy = x; })),
+      row(label("Cuántos", num(w.count ?? 1, 1, 50, 1, (x) => { w.count = x; })),
+        label("Cada (s)", num(w.interval ?? 0.3, 0.05, 10, 0.05, (x) => { w.interval = x; }))),
+      label("Cómo se mueven", sel(PATHS, typeof w.path === "string" ? w.path : "straight", (x) => { w.path = x; })),
+      label("Por dónde entran (0 a 1)", num(w.lane ?? 0.5, 0, 1, 0.05, (x) => { w.lane = x; })),
+      label("Al acabar", sel(AFTER, w.after || "leave", (x) => { w.after = x; })));
+    parts.push(card);
+  });
+  const add = Object.assign(document.createElement("button"), { type: "button", textContent: "＋ Oleada" });
+  add.addEventListener("click", () => changeProp(() => {
+    const last = waves.reduce((m, w) => Math.max(m, w.at || 0), -200);
+    waves.push({ at: last + 200, enemy: Object.keys(enemies)[0] || "", count: 5, interval: 0.3, path: "straight", lane: 0.5 });
+    fillScroll();
+  }));
+  parts.push(add);
+  box.replaceChildren(...parts);
+}
+
+/** Dónde entra cada oleada (la línea del borde de la pantalla cuando la cámara ha avanzado `at`). */
+function drawWaves() {
+  if (viewMode() !== "autoscroll") return;
+  const scr = S.project.screen, T = ts(), z = S.view.zoom;
+  const W = S.level.width * T, H = S.level.height * T;
+  const dir = S.level.view?.direction || "right";
+  ctx.save();
+  ctx.font = "11px system-ui";
+  (S.level.waves || []).forEach((w, i) => {
+    const at = w.at || 0;
+    const horizontal = dir === "right" || dir === "left";
+    const pos = dir === "right" ? at + scr.w : dir === "left" ? W - scr.w - at : dir === "down" ? at + scr.h : H - scr.h - at;
+    ctx.strokeStyle = "rgba(255,119,168,0.9)";
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    if (horizontal) { ctx.moveTo(sx(pos), sy(0)); ctx.lineTo(sx(pos), sy(H)); } else { ctx.moveTo(sx(0), sy(pos)); ctx.lineTo(sx(W), sy(pos)); }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const text = `oleada ${i + 1}: ${w.count || 1}× ${S.project.characters[w.enemy]?.name || w.enemy || "?"}`;
+    const lane = Math.max(0, Math.min(1, w.lane ?? 0.5));
+    const tx = horizontal ? sx(pos) + 4 : sx(lane * W), ty = horizontal ? sy(lane * H) : sy(pos) - 4;
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(tx - 2, ty - 11, ctx.measureText(text).width + 6, 14);
+    ctx.fillStyle = "#ff77a8";
+    ctx.fillText(text, tx, ty);
+  });
+  ctx.restore();
 }
 
 /** El panel de decorados: dónde se ponen y las capas de fondo. */
@@ -1186,42 +1284,62 @@ window.addEventListener("beforeunload", (ev) => { if (S.dirty) ev.preventDefault
 
 async function newProject() {
   if (!confirmDiscard()) return;
+  const { templates } = await api("GET", "/api/projects");
   const v = await ask("Proyecto nuevo",
-    [{ label: "Nombre de la carpeta", placeholder: "mi_juego" }, { label: "Título del juego", placeholder: "Mi juego" }],
+    [{ label: "Nombre de la carpeta", placeholder: "mi_juego" }, { label: "Título del juego", placeholder: "Mi juego" },
+      { label: "Tipo de juego", value: "plataformas", options: (templates || ["plataformas"]).map((t) => [t, TEMPLATE_NAMES[t] || t]) }],
     ([n, t]) => nameError(n) || (t ? "" : "Falta el título."));
   if (!v) return;
   try {
-    await api("POST", "/api/projects", { name: v[0], title: v[1] });
+    await api("POST", "/api/projects", { name: v[0], title: v[1], template: v[2] });
     await refreshProjects(v[0]);
     status(`Proyecto ${v[0]} creado`);
   } catch (e) { status(e.message, true); }
 }
 
-/** Un nivel nuevo de plataformas: suelo en las dos filas de abajo y el jugador
- *  al principio (= new_level de tools/level-editor.py, vista "side"). */
-function blankLevel(title) {
+/** Un nivel nuevo (= new_level de tools/level-editor.py):
+ *  - de lado: suelo en las dos filas de abajo y el jugador al principio;
+ *  - desde arriba: suelo y un muro alrededor, el jugador en medio;
+ *  - naves: el fondo lleno, la pantalla avanza a la derecha y sin oleadas. */
+function blankLevel(title, mode = viewMode()) {
   const T = S.level?.tile_size || elements().tile_size || 32;
-  const width = 100, height = 12;
-  const ground = Object.keys(elements().terrains || {})[0] || "grass";
+  const players = Object.entries(S.project.characters).filter(([, c]) => c.type === "player");
+  const player = (players.find(([, c]) => (c.views || ["side"]).includes(mode)) || players[0])?.[0];
+  const first = (group, fallback) => Object.keys(elements()[group] || {})[0] || fallback;
   const tiles = [];
+  const base = { version: 1, name: title, view: { mode }, tile_size: T, decor: [], parallax: [] };
+  if (mode === "top") {
+    const width = 40, height = 23, floor = first("floors", "meadow"), wall = first("terrains", "stone");
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const edge = x === 0 || y === 0 || x === width - 1 || y === height - 1;
+      tiles.push({ x, y, t: edge ? wall : floor });
+    }
+    return { ...base, width, height, background: "DARK_GREEN", tiles,
+      objects: [{ type: "player", character: player, x: (width / 2) * T + T / 2, y: (height / 2 + 1) * T }] };
+  }
+  if (mode === "autoscroll") {
+    const width = 60, height = Math.ceil((S.project.screen?.h || 360) / T), floor = first("floors", "sea");
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) tiles.push({ x, y, t: floor });
+    return { ...base, view: { mode, direction: "right", speed: 40 }, width, height, background: "DARK_BLUE",
+      map: { enabled: false }, tiles, waves: [],
+      objects: [{ type: "player", character: player, x: 3 * T, y: Math.round(height * T / 2) }] };
+  }
+  const width = 100, height = 12, ground = first("terrains", "grass");
   for (let x = 0; x < width; x++) for (const y of [height - 2, height - 1]) tiles.push({ x, y, t: ground });
-  const player = characters("player")[0]?.[0];
-  return {
-    version: 1, name: title, view: { mode: "side" }, tile_size: T, width, height, background: "BLUE",
-    tiles, objects: [{ type: "player", character: player, x: T * 2, y: (height - 2) * T }],
-    decor: [], parallax: [],
-  };
+  return { ...base, width, height, background: "BLUE", tiles,
+    objects: [{ type: "player", character: player, x: T * 2, y: (height - 2) * T }] };
 }
 
 async function newLevel() {
   if (!confirmDiscard()) return;
   const n = S.project.levels.length + 1;
   const v = await ask("Nivel nuevo",
-    [{ label: "Nombre del archivo", value: `nivel${n}` }, { label: "Título", value: `Nivel ${n}` }],
+    [{ label: "Nombre del archivo", value: `nivel${n}` }, { label: "Título", value: `Nivel ${n}` },
+      { label: "Cómo se juega", value: viewMode(), options: Object.entries(VIEW_NAMES) }],
     ([name]) => nameError(name) || (S.project.levels.includes(name) ? "Ya hay un nivel con ese nombre." : ""));
   if (!v) return;
   try {
-    await api("PUT", `/api/projects/${S.project.name}/levels/${v[0]}`, blankLevel(v[1] || v[0]));
+    await api("PUT", `/api/projects/${S.project.name}/levels/${v[0]}`, blankLevel(v[1] || v[0], v[2]));
     S.project.levels.push(v[0]);
     $("level").innerHTML = S.project.levels.map((l) => `<option>${l}</option>`).join("");
     await openLevel(v[0]);
