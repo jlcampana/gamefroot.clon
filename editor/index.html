@@ -74,6 +74,7 @@
       <button type="button" id="layer-del">🗑 Borrar esta capa</button>
     </div>
     <p><button type="button" id="layer-add">＋ Capa de fondo (parallax)</button></p>
+    <div id="logic-props"></div>
     <h2>Salida del juego</h2>
     <pre id="log"></pre>
   </aside>
@@ -159,6 +160,20 @@
     <menu>
       <button value="close">Cerrar</button>
       <button type="button" id="game-save" class="primary">Guardar</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="trigger-dialog" class="trig-dialog">
+  <form method="dialog">
+    <h2 id="trig-title">Disparador</h2>
+    <div id="trig-body"></div>
+    <p class="error" id="trig-error"></p>
+    <menu>
+      <button value="delete" formnovalidate>🗑 Borrar</button>
+      <span class="sep"></span>
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button value="ok" class="primary">Aceptar</button>
     </menu>
   </form>
 </dialog>

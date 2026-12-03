@@ -10,6 +10,7 @@ import { $, COLORS, api, ask, colorOf, nameError, status } from "./comun.js";
 import { initRecursos } from "./recursos.js";
 import { initPersonajes } from "./personajes.js";
 import { initJuego } from "./juego.js";
+import * as Logic from "./logica.js";
 
 // --- Constantes -----------------------------------------------------------
 
@@ -51,7 +52,8 @@ const S = {
   space: false,
   layer: -1,           // dónde van los decorados: -1 = el nivel; 0.. = capa de fondo (parallax)
   decorFront: false,   // en el nivel: delante de los personajes
-  slopeTerrain: null,  // terreno de las pendientes (el último elegido)
+  slopeTerrain: null,
+  sel: null,           // lo de la lógica seleccionado: {kind: "mech" | "trigger", id}  // terreno de las pendientes (el último elegido)
   stamp: Date.now(),   // para no usar dibujos viejos de la caché del navegador
 };
 
@@ -329,6 +331,12 @@ function eraseAt(wx, wy, objectsToo) {
       S.level.objects.splice(i, 1);
       return;
     }
+    const lg = Logic.hit(cellAt(wx, wy));
+    if (lg) {
+      Logic.remove(lg);
+      Logic.renderProps();
+      return;
+    }
     const d = hitDecor(wx, wy);
     if (d >= 0) {
       S.level.decor.splice(d, 1);
@@ -428,6 +436,10 @@ function draw() {
   ctx.globalAlpha = fg;
   drawDecor(true);
   ctx.globalAlpha = 1;
+  if (!currentLayer()) {
+    const d = S.drag;
+    Logic.draw(ctx, d?.logic && d.b ? { brush: d.brush, a: d.a, b: d.b } : null);
+  }
 
   // Rejilla.
   if (T * z >= 12) {
@@ -493,6 +505,11 @@ function drawDecor(front) {
 /** Las capas de fondo, de lejos a cerca (las que no se editan, más tenues). */
 function drawLayers() {
   const z = S.view.zoom;
+  // Solo dentro del nivel: fuera, la cámara del juego no llega.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(sx(0), sy(0), S.level.width * ts() * z, S.level.height * ts() * z);
+  ctx.clip();
   layers().forEach((layer, li) => {
     ctx.globalAlpha = S.layer < 0 || li === S.layer ? 1 : 0.35;
     for (const it of layer.items || []) {
@@ -504,6 +521,7 @@ function drawLayers() {
     }
   });
   ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 /** El primer fotograma de la animación "idle" (o de la primera que haya). */
@@ -657,7 +675,12 @@ canvas.addEventListener("pointerdown", (ev) => {
   } else if (ev.button === 2 || (ev.button === 0 && S.tool === "erase")) {
     S.drag = { erase: true, before, objects: true };
     eraseAt(w.wx, w.wy, true);
+  } else if (ev.button === 0 && S.tool === "move" && !layer && hitObject(w.wx, w.wy) < 0 && Logic.hit(cellAt(w.wx, w.wy))) {
+    const sel = Logic.hit(cellAt(w.wx, w.wy));
+    Logic.select(sel);
+    S.drag = { logicMove: sel, last: cellAt(w.wx, w.wy), before };
   } else if (ev.button === 0 && S.tool === "move") {
+    if (!layer) Logic.select(null);
     if (layer) {
       const i = hitLayerItem(w.wx, w.wy);
       if (i < 0) return;
@@ -673,6 +696,10 @@ canvas.addEventListener("pointerdown", (ev) => {
         S.drag = { moveItem: it, ox: it.x - w.wx, oy: it.y - w.wy, before };
       }
     }
+  } else if (ev.button === 0 && S.tool === "paint" && (S.brush?.kind === "mech" || S.brush?.kind === "zone")) {
+    if (layer) { status("La lógica va en el nivel: elige «en el nivel» en Decorados (a la derecha).", true); return; }
+    const c = cellAt(w.wx, w.wy);
+    S.drag = { logic: true, brush: S.brush, a: c, b: c, before };
   } else if (ev.button === 0 && S.tool === "paint") {
     if (S.brush?.kind === "decor") {
       placeDecor(w.wx, w.wy, ev.shiftKey);
@@ -708,6 +735,12 @@ canvas.addEventListener("pointermove", (ev) => {
   } else if (d?.move) {
     const p = snapObject(w.wx, w.wy);
     if (p.x <= S.level.width * ts() && p.y <= S.level.height * ts()) Object.assign(d.move, p);
+  } else if (d?.logic) {
+    d.b = cellAt(w.wx, w.wy);
+  } else if (d?.logicMove) {
+    const c = cellAt(w.wx, w.wy);
+    Logic.move(d.logicMove, c.x - d.last.x, c.y - d.last.y);
+    d.last = c;
   } else if (d?.moveItem) {
     d.moveItem.x = snap8(w.wx + d.ox, ev.shiftKey);
     d.moveItem.y = snap8(w.wy + d.oy, ev.shiftKey);
@@ -720,6 +753,12 @@ canvas.addEventListener("pointermove", (ev) => {
 function endDrag(ev) {
   const d = S.drag;
   S.drag = null;
+  if (d?.logic) {
+    if (Logic.create(d.brush, d.a, d.b)) {
+      // Después de poner algo, se selecciona para ajustarlo (herramienta Mover).
+      setTool("move");
+    }
+  }
   if (d?.rect && S.hover) {
     const c = cellAt(S.hover.wx, S.hover.wy);
     for (let y = Math.min(d.rect.y0, c.y); y <= Math.max(d.rect.y0, c.y); y++) {
@@ -847,6 +886,7 @@ function buildPalette() {
       btn.append(icon.canvas, Object.assign(document.createElement("span"), { textContent: it.label }));
       btn.addEventListener("click", () => {
         S.brush = it.brush;
+        if (it.help) status(it.help);
         if (it.brush.kind === "tile" && elements().terrains?.[it.brush.id]) { S.slopeTerrain = it.brush.id; repaint.forEach((p) => p()); }
         if (S.tool !== "rect" || it.brush.kind !== "tile") setTool("paint");
         for (const b of root.querySelectorAll(".item")) b.classList.toggle("active", b === btn);
@@ -920,6 +960,7 @@ function buildPalette() {
   }));
   // Sin los dibujos de los objetos (la bandera de la meta...): esos se ponen como objetos.
   const objectArt = new Set(Object.values(elements().objects || {}).map((o) => o.decor).filter(Boolean));
+  section("Lógica", Logic.paletteItems());
   section("Decorados", Object.entries(elements().decor || {}).filter(([id]) => !objectArt.has(id)).map(([id, e]) => {
     const img = assetImage(e.image);
     return { label: e.label || id, brush: { kind: "decor", id }, icon: (g) => ready(img) && fit(g, img) };
@@ -953,6 +994,7 @@ function fillProps() {
   music.value = lv.music || "";
   $("lv-show-title").checked = !!lv.show_title;
   fillLayers();
+  Logic.renderProps();
 }
 
 /** El panel de decorados: dónde se ponen y las capas de fondo. */
@@ -1037,7 +1079,7 @@ function resizeLevel(key, n) {
 
 function setLevel(level, name) {
   S.level = level;
-  if (name !== S.levelName) S.layer = -1;
+  if (name !== S.levelName) { S.layer = -1; S.sel = null; }
   S.levelName = name;
   S.level.objects ||= [];
   S.tiles = new Map(level.tiles.map((t) => [`${t.x},${t.y}`, t]));
@@ -1338,6 +1380,15 @@ const moduleContext = {
   level: () => S.level,
 };
 initRecursos(moduleContext);
+Logic.initLogica({
+  S, ts, sx, sy, render, drawTile, changeProp, status,
+  zoom: () => S.view.zoom,
+  elements,
+  enemies: () => Object.entries(S.project.characters).filter(([, c]) => c.type !== "player"),
+  enemyName: (id) => S.project.characters[id]?.name,
+  sounds: () => S.project.sounds,
+  music: () => S.project.music.map((f) => f.split(".")[0]),
+});
 initPersonajes(moduleContext);
 initJuego(moduleContext);
 

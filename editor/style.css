@@ -171,3 +171,21 @@ dialog.px-dialog { width: min(96vw, 900px); }
 .frame-add { width: 48px; height: 48px; font-size: 20px; padding: 0; }
 #props label.check { display: flex; gap: 6px; align-items: center; }
 #props label.check input { width: auto; margin: 0; }
+
+/* Lógica: disparadores */
+.trig-row { display: block; width: 100%; text-align: left; margin: 3px 0; font-size: 12px; line-height: 1.3; }
+.trig-row.active { outline: 2px solid var(--accent); }
+.trig-add { flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.trig-add button { font-size: 12px; padding: 3px 6px; }
+#logic-props select, #logic-props input:not([type=checkbox]) { width: 100%; }
+#logic-props .row label { flex: 1; }
+dialog.trig-dialog { width: min(96vw, 720px); }
+.trig-when, .trig-do { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.trig-when select { width: auto; margin: 0; }
+.trig-do { flex-direction: column; align-items: stretch; background: #1b1d23; padding: 8px; border-radius: 6px; }
+.trig-action { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.trig-action select { width: auto; margin: 0; }
+.trig-action input[type=number], .trig-when input[type=number] { width: 70px; margin: 0; }
+.trig-opts { flex-wrap: wrap; gap: 14px; }
+.trig-opts select { width: auto; }
+dialog menu .sep { flex: 1; }
