@@ -23,6 +23,8 @@
     <option value="window">en ventana</option>
     <option value="web">en el navegador</option>
   </select>
+  <button id="export" title="Hacer el juego para otros ordenadores o la consola">Exportar…</button>
+  <button id="backup" title="Copia de seguridad en GitHub">☁ Copia</button>
   <span id="status"></span>
 </header>
 
@@ -67,6 +69,45 @@
     <menu>
       <button value="cancel" formnovalidate>Cancelar</button>
       <button value="ok" class="primary">Aceptar</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="export-dialog">
+  <form method="dialog">
+    <h2>Exportar el juego</h2>
+    <p class="small">Hace el juego completo (empieza en la pantalla de título) para jugarlo fuera del editor.</p>
+    <div class="export-targets">
+      <button type="button" data-target="windows">🪟 Windows<br><small>para el cole: descomprimir y abrir</small></button>
+      <button type="button" data-target="linux">🐧 Linux<br><small>también la Steam Deck</small></button>
+      <button type="button" data-target="android">🎮 Android<br><small>la consola (APK); la 1.ª vez, varios minutos</small></button>
+      <button type="button" data-target="web">🌐 Web<br><small>un zip para subir a una página</small></button>
+    </div>
+    <p id="export-result" class="small"></p>
+    <menu><button value="close">Cerrar</button></menu>
+  </form>
+</dialog>
+
+<dialog id="backup-dialog">
+  <form method="dialog" id="backup-form">
+    <h2>Copia de seguridad en GitHub</h2>
+    <p class="small">Cada vez que guardas, los proyectos se guardan también en un repositorio de GitHub.
+      Crea antes el repositorio <b>vacío</b> (sin README) y un token
+      <i>fine-grained</i> con permiso <b>Contents: Read and write</b> solo para ese repositorio.</p>
+    <label class="check"><input type="checkbox" id="bk-enabled"> Activar la copia</label>
+    <label>Repositorio <input id="bk-remote" placeholder="https://github.com/usuario/mis-juegos"></label>
+    <label>Usuario de GitHub <input id="bk-user" autocomplete="off"></label>
+    <label>Token <input id="bk-token" type="password" autocomplete="new-password"></label>
+    <div class="row">
+      <label>Nombre (en los commits) <input id="bk-name"></label>
+      <label>Correo <input id="bk-email" type="email"></label>
+    </div>
+    <p id="bk-status" class="small"></p>
+    <p class="error" id="bk-error"></p>
+    <menu>
+      <button type="button" id="bk-now">Copiar ahora</button>
+      <button value="close">Cerrar</button>
+      <button type="button" id="bk-save" class="primary">Guardar</button>
     </menu>
   </form>
 </dialog>
