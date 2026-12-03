@@ -1,0 +1,33 @@
+{
+  "name": "Avispa",
+  "type": "enemy",
+  "behavior": "path",
+  "views": [
+    "autoscroll"
+  ],
+  "sprite": "avispa",
+  "color": "yellow",
+  "size": {
+    "w": 24,
+    "h": 20
+  },
+  "shadow": {
+    "style": "pattern",
+    "size": "auto",
+    "opacity": 0.4,
+    "shrink_in_air": false
+  },
+  "anims": {
+    "idle": "idle",
+    "left": "idle",
+    "right": "idle",
+    "hurt": "idle"
+  },
+  "stats": {
+    "hp": 1,
+    "points": 100,
+    "damage": 1,
+    "after": "leave",
+    "shot_rate": 0
+  }
+}

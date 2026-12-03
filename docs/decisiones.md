@@ -12,7 +12,12 @@ Un editor web para hacer juegos 2D sin programar, inspirado en GameFroot, que ex
 - **Editor web** (`editor/`) sin paso de compilación: HTML, CSS y JS (módulos ES) servidos tal cual.
 - **Un proyecto es un juego del kit** de usagi-core (`games/<proyecto>/`): los niveles, personajes y catálogos van en el mismo formato JSON que leen `core/kit` y las herramientas de Python. Por eso no hay "compilador": el juego es la plantilla más los datos.
 - **Independiente de usagi-core:** `core/`, `tools/`, `scripts/`, `fonts/`, `tests/lua/` y `docs/tecnica/` se copiaron aquí (desde el commit `8c0d7b7` de usagi-core). Los cambios se hacen en este repo.
-- **Plantilla de proyecto:** `plantillas/plataformas/` (generada con el `new-game.py` de usagi-core: vista lateral, 640×360, el explorador, dos enemigos, dibujos, sonidos y música propios CC0).
+- **Plantillas de proyecto** (generadas con el `new-game.py` de usagi-core, 640×360, dibujos, sonidos y música propios CC0; `main.lua` es el de plataformas, que lee `probar.json`):
+  - `plantillas/plataformas/`: vista lateral, el explorador y dos enemigos (la de por defecto).
+  - `plantillas/arriba/`: aventura vista desde arriba.
+  - `plantillas/naves/`: matamarcianos con autoscroll y oleadas.
+- **El editor escribe archivos del proyecto** con `PUT/DELETE /api/projects/<p>/file/<ruta>`, pero solo los de la lista de `server/src/files.rs` (catálogo de elementos, personajes, física, sprites, `game.json`, PNG de `assets/`, música y sonidos, con comprobación de formato y tamaño). Después, `POST .../pack` reempaqueta los sprites (`tools/pack-sprites.py`).
+- **Un solo formato:** lo que hace el editor web (personajes, sprites, sonidos del sintetizador, mecanismos y disparadores, oleadas) es el mismo JSON que escriben las herramientas Tk de `tools/`. El sintetizador de `editor/sfx.js` da las mismas muestras que `tools/sfxlib.py`.
 - **`objetivo.md` no se sube** al repo (está en `.git/info/exclude`).
 
 ## Motor: fork de Usagi
@@ -52,5 +57,5 @@ Un editor web para hacer juegos 2D sin programar, inspirado en GameFroot, que ex
 1. **(hecho, PR #1)** Editor de niveles con casillas y un personaje que salta; se guarda en disco; se exporta a Usagi y se juega.
 2. **(hecho, rama `hito-2`)** Servidor en nazarick: `--host`, contraseña, servicio systemd, probar en el navegador, copia de seguridad en GitHub configurable. Falta: instalarlo de verdad en nazarick y probar la subida con la cuenta real.
 3. **(casi)** Exportar desde el editor: Linux, Windows y Android (los tres generados y comprobados por dentro). Falta: probarlos en un Windows, en la consola y con mandos (también en el navegador).
-4. Editor de sprites, personajes y enemigos.
-5. Lógica con bloques, música, más vistas (desde arriba, matamarcianos).
+4. **(hecho, rama `hito-4`)** Recursos (dibujos con editor de píxeles o subidos, música, sonidos grabados, subidos o del sintetizador), personajes y enemigos (comportamiento, stats, física, poses y fotogramas), ajustes del juego, decorados y capas de fondo (parallax), pendientes, rectángulo, varios jugadores.
+5. **(hecho, rama `hito-4`)** Lógica: mecanismos (puertas, pinchos, botones, generadores, grupos, plataformas móviles y que caen) y disparadores en forma «CUANDO … / HACER …». Más vistas: desde arriba y naves (con oleadas). Falta: trayectorias propias de las oleadas (por ahora, las de nombre), copiar y pegar trozos del nivel.

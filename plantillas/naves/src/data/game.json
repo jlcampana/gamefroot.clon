@@ -1,0 +1,23 @@
+{
+  "players": {
+    "max": 1,
+    "friendly_fire": false,
+    "shared_lives": false
+  },
+  "map": {
+    "enabled": false
+  },
+  "screen": {
+    "pixel_scale": 1
+  },
+  "info": {
+    "title": "NAVES",
+    "music": "mar",
+    "credits": "Letras: x8y12pxDenkiChip, de hicchicc (SIL OFL 1.1)"
+  },
+  "font": {
+    "file": "x8y12pxDenkiChip.ttf",
+    "size": 12,
+    "scale": 2
+  }
+}

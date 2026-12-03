@@ -1,0 +1,10 @@
+{
+  "wave": "triangle",
+  "freq": 1050,
+  "duty": 0.5,
+  "attack": 0,
+  "sustain": 0.06,
+  "decay": 0.06,
+  "volume": 0.35,
+  "repeat": 3
+}

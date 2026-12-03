@@ -1,0 +1,26 @@
+{
+  "source": "assets/ships/avispa",
+  "scale": 1,
+  "anchor": {
+    "x": 64,
+    "y": 124
+  },
+  "preview_box": {
+    "w": 24,
+    "h": 20
+  },
+  "animations": {
+    "idle": {
+      "fps": 14,
+      "loop": true,
+      "frames": [
+        {
+          "file": "idle_1.png"
+        },
+        {
+          "file": "idle_2.png"
+        }
+      ]
+    }
+  }
+}

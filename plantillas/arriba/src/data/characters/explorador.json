@@ -1,0 +1,41 @@
+{
+  "name": "Explorador",
+  "type": "player",
+  "behavior": "player",
+  "views": [
+    "side",
+    "top"
+  ],
+  "sprite": "explorador",
+  "color": "white",
+  "size": {
+    "w": 24,
+    "h": 36
+  },
+  "shadow": {
+    "style": "alpha",
+    "size": "auto",
+    "opacity": 0.4,
+    "shrink_in_air": true
+  },
+  "anims": {},
+  "controls": {
+    "move": true,
+    "jump": true,
+    "crouch": false,
+    "shoot": true
+  },
+  "lives": {
+    "easy": 5,
+    "normal": 3,
+    "hard": 2
+  },
+  "stats": {
+    "invuln_time": 1.5,
+    "shoot_cooldown": 0.25,
+    "bullet_speed": 420,
+    "bullet_damage": 1,
+    "extra_life_every": 5000,
+    "max_lives": 9
+  }
+}

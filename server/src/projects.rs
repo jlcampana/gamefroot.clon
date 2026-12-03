@@ -6,6 +6,8 @@
 //!   games/<p>/src/data/game.json        título, jugadores, música...
 //!   games/<p>/src/data/characters/      personajes (jugador y enemigos)
 //!   games/<p>/src/data/anims/           animaciones empaquetadas (celdas de sprites.png)
+//!   games/<p>/assets/anims/             animaciones de cada sprite (de qué imágenes)
+//!   games/<p>/assets/behaviors.json     comportamientos y sus stats (para el editor de personajes)
 //!   games/<p>/src/data/levels/          niveles + index.json
 //!
 //! Un proyecto nuevo es una copia de plantillas/<plantilla>/.
@@ -17,8 +19,24 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-/// La plantilla de los proyectos nuevos (plataformas, 640x360).
+/// La plantilla por defecto de los proyectos nuevos (plataformas, 640x360).
+/// Las demás: plantillas/arriba (vista desde arriba) y plantillas/naves
+/// (matamarcianos, autoscroll).
 pub const TEMPLATE: &str = "plataformas";
+
+/// Las plantillas que hay (carpetas de plantillas/ con un juego dentro).
+pub fn templates(root: &Path) -> Vec<String> {
+    let mut out: Vec<String> = fs::read_dir(root.join("plantillas"))
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .filter(|n| valid_name(n) && root.join("plantillas").join(n).join("src/main.lua").is_file())
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out
+}
 
 /// Nombres de carpeta y de nivel: minúsculas, números y _, empezando por letra.
 pub fn valid_name(s: &str) -> bool {
@@ -146,7 +164,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn create(root: &Path, name: &str, title: &str) -> Result<Summary> {
+pub fn create(root: &Path, name: &str, title: &str, template: Option<&str>) -> Result<Summary> {
     check(name, "nombre de proyecto")?;
     let title = title.trim();
     if title.is_empty() || title.chars().count() > 60 || title.contains(['\n', '\r']) {
@@ -156,7 +174,9 @@ pub fn create(root: &Path, name: &str, title: &str) -> Result<Summary> {
     if dir.exists() {
         bail!("ya existe games/{name}/");
     }
-    let template = root.join("plantillas").join(TEMPLATE);
+    let template = template.unwrap_or(TEMPLATE);
+    check(template, "nombre de plantilla")?;
+    let template = root.join("plantillas").join(template);
     if !template.join("src/main.lua").is_file() {
         bail!("falta la plantilla {}", template.display());
     }
@@ -212,6 +232,14 @@ pub fn load(root: &Path, name: &str) -> Result<Value> {
         "elements": read_json(&dir.join("assets/elements.json"))?,
         "characters": read_folder(&dir.join("src/data/characters"))?,
         "anims": read_folder(&dir.join("src/data/anims"))?,
+        "physics": read_folder(&dir.join("src/data/physics"))?,
+        "sprites": read_folder(&dir.join("assets/anims"))?,
+        "behaviors": read_json(&dir.join("assets/behaviors.json"))
+            .ok()
+            .and_then(|b| b.get("behaviors").cloned())
+            .unwrap_or(json!({})),
+        "music": crate::files::music(&dir),
+        "sounds": crate::files::sounds(&dir),
         "levels": level_names(&dir)?,
     }))
 }
@@ -243,9 +271,21 @@ fn validate_level(level: &Value) -> Result<()> {
             bail!("falta la lista {key}");
         }
     }
-    let players = obj["objects"].as_array().unwrap().iter().filter(|o| o["type"] == "player").count();
-    if players != 1 {
-        bail!("el nivel necesita exactamente un inicio del jugador (tiene {players})");
+    // Un inicio por jugador: el 1 (sin "slot") es obligatorio; los demás (2..4), opcionales.
+    let mut slots: Vec<u64> = obj["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|o| o["type"] == "player")
+        .map(|o| o["slot"].as_u64().unwrap_or(1))
+        .collect();
+    let firsts = slots.iter().filter(|&&s| s == 1).count();
+    if firsts != 1 {
+        bail!("el nivel necesita exactamente un inicio del jugador (tiene {firsts})");
+    }
+    slots.sort_unstable();
+    if slots.windows(2).any(|w| w[0] == w[1]) || slots.iter().any(|&s| s > 4) {
+        bail!("cada jugador (del 1 al 4) tiene un solo inicio");
     }
     Ok(())
 }
@@ -289,6 +329,11 @@ mod tests {
         assert!(validate_level(&nivel(json!([]))).is_err());
         let dos = json!([{"type": "player", "x": 1, "y": 1}, {"type": "player", "x": 2, "y": 1}]);
         assert!(validate_level(&nivel(dos)).is_err());
+        let con_jugador_2 = json!([{"type": "player", "x": 1, "y": 1}, {"type": "player", "slot": 2, "x": 2, "y": 1}]);
+        assert!(validate_level(&nivel(con_jugador_2)).is_ok());
+        let dos_2 = json!([{"type": "player", "x": 1, "y": 1}, {"type": "player", "slot": 2, "x": 2, "y": 1},
+                           {"type": "player", "slot": 2, "x": 3, "y": 1}]);
+        assert!(validate_level(&nivel(dos_2)).is_err());
     }
 
     #[test]

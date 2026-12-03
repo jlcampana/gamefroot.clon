@@ -10,6 +10,7 @@
 
 mod api;
 mod backup;
+mod files;
 mod play;
 mod projects;
 

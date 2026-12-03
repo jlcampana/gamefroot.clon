@@ -1,0 +1,23 @@
+{
+  "source": "assets/ships/torreta",
+  "scale": 1,
+  "anchor": {
+    "x": 64,
+    "y": 126
+  },
+  "preview_box": {
+    "w": 36,
+    "h": 36
+  },
+  "animations": {
+    "idle": {
+      "fps": 1,
+      "loop": true,
+      "frames": [
+        {
+          "file": "idle_1.png"
+        }
+      ]
+    }
+  }
+}

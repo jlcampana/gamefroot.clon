@@ -130,6 +130,28 @@ pub fn export(root: &Path, project: &str, target: &str) -> Result<String> {
     Ok(format!("/export/{project}/{name}"))
 }
 
+/// Empaqueta los dibujos (tools/pack-sprites.py): src/sprites.png y los JSON
+/// de animaciones y elementos que lee el juego y dibuja el editor. Unos
+/// segundos. Comparte el turno con las exportaciones.
+/// Devuelve los avisos (un sprite al que le faltan imágenes...), si los hay.
+pub fn pack(root: &Path, project: &str) -> Result<Vec<String>> {
+    projects::game_dir(root, project)?;
+    let _guard = EXPORTING.lock().unwrap_or_else(|e| e.into_inner());
+    let res = Command::new("python3")
+        .arg(root.join("tools/pack-sprites.py"))
+        .args(["--game", project])
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .output()
+        .context("no se pudo ejecutar tools/pack-sprites.py (¿está python3?)")?;
+    let text = String::from_utf8_lossy(&res.stderr).to_string() + &String::from_utf8_lossy(&res.stdout);
+    if !res.status.success() {
+        let tail: Vec<&str> = text.trim().lines().rev().take(6).collect();
+        bail!("no se pudieron preparar los dibujos: {}", tail.into_iter().rev().collect::<Vec<_>>().join("\n"));
+    }
+    Ok(text.lines().filter(|l| l.contains("AVISO")).map(|l| l.trim().to_string()).collect())
+}
+
 /// "Probar en el navegador": exporta a web en export/<p>/probar/ y lo
 /// descomprime en export/<p>/probar/web/, que se sirve en
 /// /export/<p>/probar/web/. Devuelve esa URL. Tarda unos segundos.

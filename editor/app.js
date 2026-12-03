@@ -1,4 +1,4 @@
-// Editor de niveles de gamefroot.clon.
+// Editor de niveles de mapach.dev.games (gamefroot.clon).
 //
 // Lee y escribe los niveles en el formato del kit de Lua (core/kit), el mismo
 // que el editor de niveles de Python (tools/level-editor.py):
@@ -6,18 +6,24 @@
 //   objects [{type, x, y, ...}]    x = centro, y = pies, en píxeles del mundo
 // Ver docs/tecnica/niveles.md.
 
-// --- Constantes -----------------------------------------------------------
+import { $, COLORS, api, ask, colorOf, nameError, status } from "./comun.js";
+import { initRecursos } from "./recursos.js";
+import { initPersonajes } from "./personajes.js";
+import { initJuego } from "./juego.js";
+import * as Logic from "./logica.js";
 
-// La paleta de Usagi por defecto (la de PICO-8), por nombre de gfx.COLOR_*.
-const COLORS = {
-  BLACK: "#000000", DARK_BLUE: "#1d2b53", DARK_PURPLE: "#7e2553", DARK_GREEN: "#008751",
-  BROWN: "#ab5236", DARK_GRAY: "#5f574f", LIGHT_GRAY: "#c2c3c7", WHITE: "#fff1e8",
-  RED: "#ff004d", ORANGE: "#ffa300", YELLOW: "#ffec27", GREEN: "#00e436",
-  BLUE: "#29adff", INDIGO: "#83769c", PINK: "#ff77a8", PEACH: "#ffccaa",
-};
+// --- Constantes -----------------------------------------------------------
 
 // Formas de pendiente: altura del suelo en el borde izquierdo y en el derecho
 // (fracción de baldosa). = SLOPES de tools/spritelib.py y core/tilemap.lua.
+// Pendientes que ofrece la paleta: (etiqueta, [(dx, forma)...]).
+const SLOPE_BRUSHES = [
+  ["Sube 45°", [[0, "slope_r"]]],
+  ["Baja 45°", [[0, "slope_l"]]],
+  ["Sube suave", [[0, "slope_r_low"], [1, "slope_r_high"]]],
+  ["Baja suave", [[0, "slope_l_high"], [1, "slope_l_low"]]],
+];
+
 const SLOPES = {
   slope_r: [0, 1], slope_l: [1, 0],
   slope_r_low: [0, 0.5], slope_r_high: [0.5, 1],
@@ -25,7 +31,6 @@ const SLOPES = {
 };
 
 const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
-const NAME_RE = /^[a-z][a-z0-9_]{0,39}$/;
 const UNDO_MAX = 100;
 
 // --- Estado ---------------------------------------------------------------
@@ -45,35 +50,20 @@ const S = {
   hover: null,         // {wx, wy} en píxeles del mundo
   drag: null,
   space: false,
+  layer: -1,           // dónde van los decorados: -1 = el nivel; 0.. = capa de fondo (parallax)
+  decorFront: false,   // en el nivel: delante de los personajes
+  slopeTerrain: null,
+  sel: null,           // lo de la lógica seleccionado: {kind: "mech" | "trigger", id}  // terreno de las pendientes (el último elegido)
+  stamp: Date.now(),   // para no usar dibujos viejos de la caché del navegador
 };
 
-const $ = (id) => document.getElementById(id);
 const canvas = $("canvas");
 const ctx = canvas.getContext("2d");
-
-// --- Servidor -------------------------------------------------------------
-
-async function api(method, url, body) {
-  const res = await fetch(url, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
-  return data;
-}
-
-function status(text, error = false) {
-  const el = $("status");
-  el.textContent = text;
-  el.classList.toggle("error", error);
-}
 
 // --- Imágenes -------------------------------------------------------------
 
 function fileUrl(path) {
-  return `/files/${S.project.name}/${path}`;
+  return `/files/${S.project.name}/${path}?v=${S.stamp}`;
 }
 
 function loadImage(url) {
@@ -106,10 +96,13 @@ function viewMode() {
 
 /** Secciones de baldosas que tienen sentido en la vista del nivel. */
 function tileSections() {
-  return viewMode() === "top"
-    ? [["terrains", "Muros"], ["blocks", "Bloques"], ["floors", "Suelos"]]
-    : [["terrains", "Terrenos"], ["platforms", "Plataformas"], ["blocks", "Bloques"]];
+  if (viewMode() === "top") return [["terrains", "Muros"], ["blocks", "Bloques"], ["floors", "Suelos"]];
+  if (viewMode() === "autoscroll") return [["floors", "Fondo"], ["terrains", "Paredes"], ["blocks", "Bloques"]];
+  return [["terrains", "Terrenos"], ["platforms", "Plataformas"], ["blocks", "Bloques"]];
 }
+
+const VIEW_NAMES = { side: "plataformas (de lado)", top: "desde arriba", autoscroll: "naves (la pantalla avanza sola)" };
+const TEMPLATE_NAMES = { plataformas: "Plataformas (de lado)", arriba: "Aventura (desde arriba)", naves: "Naves (matamarcianos)" };
 
 function tileElement(id) {
   for (const sec of ["terrains", "platforms", "blocks", "floors"]) {
@@ -210,7 +203,7 @@ function markDirty() {
 }
 
 function updateTitle() {
-  document.title = `${S.dirty ? "● " : ""}${S.levelName || ""} · gamefroot.clon`;
+  document.title = `${S.dirty ? "● " : ""}${S.levelName || ""} · mapach.dev.games`;
   $("save").textContent = S.dirty ? "Guardar ●" : "Guardar";
 }
 
@@ -229,21 +222,127 @@ function inside(x, y) {
 }
 
 function paintTile(x, y) {
-  if (!inside(x, y) || S.brush?.kind !== "tile") return;
+  const b = S.brush;
+  if (b?.kind === "slope") {
+    for (const [dx, shape] of b.parts) {
+      if (inside(x + dx, y)) S.tiles.set(`${x + dx},${y}`, { x: x + dx, y, t: slopeTerrain(), s: shape });
+    }
+    return;
+  }
+  if (!inside(x, y) || b?.kind !== "tile") return;
   const old = S.tiles.get(`${x},${y}`);
-  if (old && old.t === S.brush.id && !old.s) return;
-  S.tiles.set(`${x},${y}`, { x, y, t: S.brush.id });
+  if (old && old.t === b.id && !old.s) return;
+  S.tiles.set(`${x},${y}`, { x, y, t: b.id });
+}
+
+/** El terreno con el que se hacen las pendientes: el último elegido, o el primero. */
+function slopeTerrain() {
+  const terrains = Object.keys(elements().terrains || {});
+  return terrains.includes(S.slopeTerrain) ? S.slopeTerrain : terrains[0];
+}
+
+// --- Decorados y capas de fondo ---
+
+const snap8 = (v, free) => (free ? Math.round(v) : Math.round(v / 8) * 8);
+
+function decorImage(id) {
+  return assetImage(elements().decor?.[id]?.image);
+}
+
+function decorSize(id) {
+  const img = decorImage(id);
+  return ready(img) ? [img.naturalWidth, img.naturalHeight] : [32, 32];
+}
+
+function layers() {
+  return (S.level.parallax ||= []);
+}
+
+function currentLayer() {
+  return S.layer >= 0 ? layers()[S.layer] || null : null;
+}
+
+/** Dónde se ve cada copia de un elemento de capa, relativo a la vista (en px del
+ *  mundo): como core/level.lua, x_pantalla = x − cámara.x × factor (y se repite). */
+function layerItemPositions(layer, it) {
+  const f = layer.factor ?? 0.5;
+  const [w] = decorSize(it.id);
+  let x = it.x - S.view.x * f;
+  const y = it.y - S.view.y * f;
+  const rep = layer.repeat || 0;
+  if (rep <= 0) return [[x, y]];
+  const out = [];
+  const vw = canvas.getBoundingClientRect().width / S.view.zoom;
+  x -= Math.floor((x + w) / rep) * rep;
+  for (; x < vw && out.length < 200; x += rep) out.push([x, y]);
+  return out;
+}
+
+/** Decorado del nivel bajo el ratón (el de más arriba): índice en level.decor o -1. */
+function hitDecor(wx, wy) {
+  const list = S.level.decor || [];
+  const order = [...list.keys()].sort((a, b) => (!!list[b].front - !!list[a].front) || b - a);
+  for (const i of order) {
+    const d = list[i];
+    const [w, h] = decorSize(d.id);
+    if (wx >= d.x && wx < d.x + w && wy >= d.y && wy < d.y + h) return i;
+  }
+  return -1;
+}
+
+/** Elemento de la capa actual bajo el ratón: índice en sus items o -1. */
+function hitLayerItem(wx, wy) {
+  const layer = currentLayer();
+  if (!layer) return -1;
+  const vx = wx - S.view.x, vy = wy - S.view.y;
+  for (let i = layer.items.length - 1; i >= 0; i--) {
+    const it = layer.items[i];
+    const [w, h] = decorSize(it.id);
+    if (layerItemPositions(layer, it).some(([x, y]) => vx >= x && vx < x + w && vy >= y && vy < y + h)) return i;
+  }
+  return -1;
+}
+
+function placeDecor(wx, wy, free) {
+  const id = S.brush.id;
+  const [w, h] = decorSize(id);
+  const layer = currentLayer();
+  if (layer) {
+    // Se coloca tal y como se verá con la cámara donde está ahora la vista.
+    const f = layer.factor ?? 0.5;
+    layer.items ||= [];
+    layer.items.push({ id, x: snap8(wx - S.view.x + S.view.x * f - w / 2, free), y: snap8(wy - S.view.y + S.view.y * f - h / 2, free) });
+    return;
+  }
+  (S.level.decor ||= []).push({ id, x: snap8(wx - w / 2, free), y: snap8(wy - h / 2, free), front: S.decorFront });
 }
 
 function eraseAt(wx, wy, objectsToo) {
+  if (currentLayer()) {
+    const i = hitLayerItem(wx, wy);
+    if (i >= 0) currentLayer().items.splice(i, 1);
+    return;
+  }
   if (objectsToo) {
     const i = hitObject(wx, wy);
     if (i >= 0) {
-      if (S.level.objects[i].type === "player") {
+      const o = S.level.objects[i];
+      if (o.type === "player" && (o.slot || 1) === 1) {
         status("El inicio del jugador no se borra: muévelo o ponlo en otro sitio.", true);
         return;
       }
       S.level.objects.splice(i, 1);
+      return;
+    }
+    const lg = Logic.hit(cellAt(wx, wy));
+    if (lg) {
+      Logic.remove(lg);
+      Logic.renderProps();
+      return;
+    }
+    const d = hitDecor(wx, wy);
+    if (d >= 0) {
+      S.level.decor.splice(d, 1);
       return;
     }
   }
@@ -264,10 +363,13 @@ function placeObject(wx, wy) {
   if (p.x > S.level.width * ts() || p.y > S.level.height * ts()) return;
   const objs = S.level.objects;
   if (b.type === "player") {
-    // Un solo inicio del jugador: se mueve el que hay.
-    const old = objs.find((o) => o.type === "player");
-    if (old) Object.assign(old, { character: b.character, x: p.x, y: p.y });
-    else objs.push({ type: "player", character: b.character, x: p.x, y: p.y });
+    // Un inicio por jugador: se mueve el que hay (el 1 no lleva "slot").
+    const slot = b.slot || 1;
+    const old = objs.find((o) => o.type === "player" && (o.slot || 1) === slot);
+    const start = { type: "player", character: b.character, x: p.x, y: p.y };
+    if (slot > 1) start.slot = slot;
+    if (old) Object.assign(old, start);
+    else objs.push(start);
     return;
   }
   if (elements().objects?.[b.type]?.unique) {
@@ -316,6 +418,10 @@ function draw() {
   ctx.fillStyle = COLORS[S.level.background] || COLORS.BLUE;
   ctx.fillRect(sx(0), sy(0), W * z, H * z);
 
+  drawLayers();
+  // Editando una capa de fondo, lo de delante se ve más tenue.
+  const fg = currentLayer() ? 0.3 : 1;
+  ctx.globalAlpha = fg;
   drawDecor(false);
 
   // Baldosas visibles.
@@ -329,8 +435,15 @@ function draw() {
     }
   }
 
-  for (const o of S.level.objects) drawObject(o);
+  for (const o of S.level.objects) drawObject(o, fg);
+  ctx.globalAlpha = fg;
   drawDecor(true);
+  ctx.globalAlpha = 1;
+  drawWaves();
+  if (!currentLayer()) {
+    const d = S.drag;
+    Logic.draw(ctx, d?.logic && d.b ? { brush: d.brush, a: d.a, b: d.b } : null);
+  }
 
   // Rejilla.
   if (T * z >= 12) {
@@ -386,11 +499,33 @@ function drawTile(t, x, y, size) {
 function drawDecor(front) {
   for (const d of S.level.decor || []) {
     if (!!d.front !== front) continue;
-    const img = assetImage(elements().decor?.[d.id]?.image);
+    const img = decorImage(d.id);
     if (ready(img)) {
       ctx.drawImage(img, sx(d.x), sy(d.y), img.naturalWidth * S.view.zoom, img.naturalHeight * S.view.zoom);
     }
   }
+}
+
+/** Las capas de fondo, de lejos a cerca (las que no se editan, más tenues). */
+function drawLayers() {
+  const z = S.view.zoom;
+  // Solo dentro del nivel: fuera, la cámara del juego no llega.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(sx(0), sy(0), S.level.width * ts() * z, S.level.height * ts() * z);
+  ctx.clip();
+  layers().forEach((layer, li) => {
+    ctx.globalAlpha = S.layer < 0 || li === S.layer ? 1 : 0.35;
+    for (const it of layer.items || []) {
+      const img = decorImage(it.id);
+      if (!ready(img)) continue;
+      for (const [x, y] of layerItemPositions(layer, it)) {
+        ctx.drawImage(img, x * z, y * z, img.naturalWidth * z, img.naturalHeight * z);
+      }
+    }
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 /** El primer fotograma de la animación "idle" (o de la primera que haya). */
@@ -405,6 +540,7 @@ function spriteFrame(c) {
 }
 
 function drawObject(o, alpha = 1) {
+  if (o.type === "player" && (o.slot || 1) > 1 && alpha === 1) alpha = 0.85;
   const z = S.view.zoom;
   const b = objectBox(o);
   const c = objectCharacter(o);
@@ -421,7 +557,7 @@ function drawObject(o, alpha = 1) {
       const w = img.naturalWidth, h = img.naturalHeight;
       ctx.drawImage(img, sx(o.x - w / 2), sy(o.y - h), w * z, h * z);
     } else {
-      ctx.fillStyle = COLORS[(c?.color || e?.color || "pink").toUpperCase()] || COLORS.PINK;
+      ctx.fillStyle = colorOf(c?.color || e?.color);
       ctx.fillRect(sx(b.x), sy(b.y), b.w * z, b.h * z);
     }
   }
@@ -431,7 +567,7 @@ function drawObject(o, alpha = 1) {
   if (z >= 0.75) {
     ctx.font = "11px system-ui";
     ctx.fillStyle = "#fff";
-    ctx.fillText(o.type === "player" ? "Inicio" : objectLabel(o), sx(b.x), sy(b.y) - 3);
+    ctx.fillText(o.type === "player" ? ((o.slot || 1) > 1 ? `Jugador ${o.slot}` : "Inicio") : objectLabel(o), sx(b.x), sy(b.y) - 3);
   }
   ctx.globalAlpha = 1;
 }
@@ -446,25 +582,68 @@ function drawHover() {
     drawObject(o, 0.5);
     return;
   }
-  if (S.tool === "move") {
-    const i = hitObject(S.hover.wx, S.hover.wy);
-    if (i >= 0) {
-      const b = objectBox(S.level.objects[i]);
-      ctx.strokeStyle = "#fff";
+  if (S.tool === "paint" && S.brush?.kind === "decor") {
+    const img = decorImage(S.brush.id);
+    if (ready(img)) {
+      const [w, h] = decorSize(S.brush.id);
+      ctx.globalAlpha = 0.6;
+      ctx.drawImage(img, sx(snap8(S.hover.wx - w / 2)), sy(snap8(S.hover.wy - h / 2)), w * z, h * z);
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
+  if (S.tool === "move" || (S.tool === "erase" && currentLayer())) {
+    const b = hoverBox(S.hover.wx, S.hover.wy);
+    if (b) {
+      ctx.strokeStyle = S.tool === "erase" ? "#ff6b6b" : "#fff";
       ctx.lineWidth = 2;
       ctx.strokeRect(sx(b.x), sy(b.y), b.w * z, b.h * z);
     }
     return;
   }
+  if (S.drag?.rect) {
+    const r = S.drag.rect, [ax, bx] = [Math.min(r.x0, x), Math.max(r.x0, x)], [ay, by] = [Math.min(r.y0, y), Math.max(r.y0, y)];
+    ctx.strokeStyle = S.drag.erase ? "#ff6b6b" : "#fff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sx(ax * T), sy(ay * T), (bx - ax + 1) * T * z, (by - ay + 1) * T * z);
+    return;
+  }
   if (!inside(x, y)) return;
-  if (S.tool === "paint" && S.brush?.kind === "tile") {
+  if ((S.tool === "paint" || S.tool === "rect") && S.brush?.kind === "tile") {
     ctx.globalAlpha = 0.6;
     drawTile({ x, y, t: S.brush.id }, sx(x * T), sy(y * T), T * z);
+    ctx.globalAlpha = 1;
+  }
+  if (S.tool === "paint" && S.brush?.kind === "slope") {
+    ctx.globalAlpha = 0.6;
+    for (const [dx, shape] of S.brush.parts) drawTile({ x: x + dx, y, t: slopeTerrain(), s: shape }, sx((x + dx) * T), sy(y * T), T * z);
     ctx.globalAlpha = 1;
   }
   ctx.strokeStyle = S.tool === "erase" ? "#ff6b6b" : "#fff";
   ctx.lineWidth = 2;
   ctx.strokeRect(sx(x * T), sy(y * T), T * z, T * z);
+}
+
+/** La caja (en el mundo) de lo que se movería o borraría bajo el ratón. */
+function hoverBox(wx, wy) {
+  if (currentLayer()) {
+    const layer = currentLayer();
+    const i = hitLayerItem(wx, wy);
+    if (i < 0) return null;
+    const it = layer.items[i];
+    const [w, h] = decorSize(it.id);
+    const vx = wx - S.view.x, vy = wy - S.view.y;
+    const [x, y] = layerItemPositions(layer, it).find(([x, y]) => vx >= x && vx < x + w && vy >= y && vy < y + h);
+    return { x: x + S.view.x, y: y + S.view.y, w, h };
+  }
+  const i = hitObject(wx, wy);
+  if (i >= 0) return objectBox(S.level.objects[i]);
+  const d = hitDecor(wx, wy);
+  if (d >= 0) {
+    const [w, h] = decorSize(S.level.decor[d].id);
+    return { x: S.level.decor[d].x, y: S.level.decor[d].y, w, h };
+  }
+  return null;
 }
 
 // --- Ratón y teclado ------------------------------------------------------
@@ -488,15 +667,51 @@ canvas.addEventListener("pointerdown", (ev) => {
     return;
   }
   const before = snapshot();
-  if (ev.button === 2 || (ev.button === 0 && S.tool === "erase")) {
+  const layer = currentLayer();
+  const tileBrush = S.brush?.kind === "tile" || S.brush?.kind === "slope";
+  if (ev.button === 0 && S.tool === "rect") {
+    const c = cellAt(w.wx, w.wy);
+    if (layer || S.brush?.kind !== "tile") { status("El rectángulo rellena con baldosas: elige una en la paleta (y «el nivel» en Decorados).", true); return; }
+    S.drag = { rect: { x0: c.x, y0: c.y }, before };
+  } else if (ev.button === 2 && S.tool === "rect" && !layer) {
+    const c = cellAt(w.wx, w.wy);
+    S.drag = { rect: { x0: c.x, y0: c.y }, erase: true, before };
+  } else if (ev.button === 2 || (ev.button === 0 && S.tool === "erase")) {
     S.drag = { erase: true, before, objects: true };
     eraseAt(w.wx, w.wy, true);
+  } else if (ev.button === 0 && S.tool === "move" && !layer && hitObject(w.wx, w.wy) < 0 && Logic.hit(cellAt(w.wx, w.wy))) {
+    const sel = Logic.hit(cellAt(w.wx, w.wy));
+    Logic.select(sel);
+    S.drag = { logicMove: sel, last: cellAt(w.wx, w.wy), before };
   } else if (ev.button === 0 && S.tool === "move") {
-    const i = hitObject(w.wx, w.wy);
-    if (i < 0) return;
-    S.drag = { move: S.level.objects[i], before };
+    if (!layer) Logic.select(null);
+    if (layer) {
+      const i = hitLayerItem(w.wx, w.wy);
+      if (i < 0) return;
+      const it = layer.items[i];
+      S.drag = { moveItem: it, ox: it.x - w.wx, oy: it.y - w.wy, before };
+    } else {
+      const i = hitObject(w.wx, w.wy);
+      if (i >= 0) S.drag = { move: S.level.objects[i], before };
+      else {
+        const d = hitDecor(w.wx, w.wy);
+        if (d < 0) return;
+        const it = S.level.decor[d];
+        S.drag = { moveItem: it, ox: it.x - w.wx, oy: it.y - w.wy, before };
+      }
+    }
+  } else if (ev.button === 0 && S.tool === "paint" && (S.brush?.kind === "mech" || S.brush?.kind === "zone")) {
+    if (layer) { status("La lógica va en el nivel: elige «en el nivel» en Decorados (a la derecha).", true); return; }
+    const c = cellAt(w.wx, w.wy);
+    S.drag = { logic: true, brush: S.brush, a: c, b: c, before };
   } else if (ev.button === 0 && S.tool === "paint") {
-    if (S.brush?.kind === "tile") {
+    if (S.brush?.kind === "decor") {
+      placeDecor(w.wx, w.wy, ev.shiftKey);
+      S.drag = { before };
+    } else if (layer) {
+      status("Estás poniendo cosas en una capa de fondo: ahí solo van decorados. Elige «el nivel» en Decorados (a la derecha).", true);
+      return;
+    } else if (tileBrush) {
       S.drag = { paint: true, before };
       const { x, y } = cellAt(w.wx, w.wy);
       paintTile(x, y);
@@ -524,15 +739,39 @@ canvas.addEventListener("pointermove", (ev) => {
   } else if (d?.move) {
     const p = snapObject(w.wx, w.wy);
     if (p.x <= S.level.width * ts() && p.y <= S.level.height * ts()) Object.assign(d.move, p);
+  } else if (d?.logic) {
+    d.b = cellAt(w.wx, w.wy);
+  } else if (d?.logicMove) {
+    const c = cellAt(w.wx, w.wy);
+    Logic.move(d.logicMove, c.x - d.last.x, c.y - d.last.y);
+    d.last = c;
+  } else if (d?.moveItem) {
+    d.moveItem.x = snap8(w.wx + d.ox, ev.shiftKey);
+    d.moveItem.y = snap8(w.wy + d.oy, ev.shiftKey);
   }
   const c = cellAt(w.wx, w.wy);
   $("lv-info").textContent = `Casilla ${c.x}, ${c.y} · ${Math.round(w.wx)}, ${Math.round(w.wy)} px`;
   render();
 });
 
-function endDrag() {
+function endDrag(ev) {
   const d = S.drag;
   S.drag = null;
+  if (d?.logic) {
+    if (Logic.create(d.brush, d.a, d.b)) {
+      // Después de poner algo, se selecciona para ajustarlo (herramienta Mover).
+      setTool("move");
+    }
+  }
+  if (d?.rect && S.hover) {
+    const c = cellAt(S.hover.wx, S.hover.wy);
+    for (let y = Math.min(d.rect.y0, c.y); y <= Math.max(d.rect.y0, c.y); y++) {
+      for (let x = Math.min(d.rect.x0, c.x); x <= Math.max(d.rect.x0, c.x); x++) {
+        if (d.erase) S.tiles.delete(`${x},${y}`);
+        else paintTile(x, y);
+      }
+    }
+  }
   if (d?.before !== undefined && d.before !== snapshot()) pushUndo(d.before);
   render();
 }
@@ -569,6 +808,7 @@ document.addEventListener("keydown", (ev) => {
   if (k === "b") setTool("paint");
   if (k === "e") setTool("erase");
   if (k === "v") setTool("move");
+  if (k === "r") setTool("rect");
   const step = 64 / S.view.zoom;
   if (k === "arrowleft") S.view.x -= step;
   if (k === "arrowright") S.view.x += step;
@@ -650,7 +890,9 @@ function buildPalette() {
       btn.append(icon.canvas, Object.assign(document.createElement("span"), { textContent: it.label }));
       btn.addEventListener("click", () => {
         S.brush = it.brush;
-        setTool("paint");
+        if (it.help) status(it.help);
+        if (it.brush.kind === "tile" && elements().terrains?.[it.brush.id]) { S.slopeTerrain = it.brush.id; repaint.forEach((p) => p()); }
+        if (S.tool !== "rect" || it.brush.kind !== "tile") setTool("paint");
         for (const b of root.querySelectorAll(".item")) b.classList.toggle("active", b === btn);
       });
       grid.append(btn);
@@ -663,6 +905,27 @@ function buildPalette() {
       const img = assetImage(e.image || e.top);
       return { label: e.label || id, brush: { kind: "tile", id }, icon: (g) => ready(img) && fit(g, img) };
     }));
+    // Pendientes, del último terreno elegido (= SLOPE_BRUSHES de tools/level-editor.py).
+    if (sec === "terrains" && viewMode() === "side" && Object.keys(elements().terrains || {}).length) {
+      section("Pendientes", SLOPE_BRUSHES.map(([label, parts]) => ({
+        label, brush: { kind: "slope", parts },
+        icon: (g) => {
+          const img = assetImage(elements().terrains[slopeTerrain()]?.top);
+          if (!ready(img)) return;
+          const n = parts.length, size = 40 / Math.max(n, 1.25);
+          parts.forEach(([dx, shape], i) => {
+            const [l, r] = SLOPES[shape];
+            const x = (40 - size * n) / 2 + i * size, y = 40 - size - (40 - size) / 2;
+            g.save();
+            g.beginPath();
+            g.moveTo(x, y + size); g.lineTo(x, y + size - l * size); g.lineTo(x + size, y + size - r * size); g.lineTo(x + size, y + size);
+            g.closePath(); g.clip();
+            g.drawImage(img, x, y, size, size);
+            g.restore();
+          });
+        },
+      })));
+    }
   }
   const charItem = (type) => ([id, c]) => ({
     label: c.name || id,
@@ -673,10 +936,21 @@ function buildPalette() {
         const r = opaqueBox(S.sheet, f.sx, f.sy, f.cell);
         fit(g, S.sheet, r.x, r.y, r.w, r.h);
       }
-      else { g.fillStyle = COLORS[(c.color || "pink").toUpperCase()] || COLORS.PINK; g.fillRect(8, 8, 24, 24); }
+      else { g.fillStyle = colorOf(c.color); g.fillRect(8, 8, 24, 24); }
     },
   });
   section("Jugador", characters("player").map(charItem("player")));
+  // Con varios jugadores (⚙ Juego), un inicio para cada uno.
+  const maxPlayers = S.project.game?.players?.max || 1;
+  if (maxPlayers > 1) {
+    const first = characters("player")[0];
+    const extra = [];
+    for (let slot = 2; slot <= maxPlayers; slot++) {
+      const it = charItem("player")(first);
+      extra.push({ ...it, label: `Jugador ${slot}`, brush: { ...it.brush, slot } });
+    }
+    if (first) section("Más jugadores", extra);
+  }
   section("Enemigos", characters("enemy").map(charItem("enemy")));
   section("Objetos", Object.entries(elements().objects || {}).map(([id, e]) => {
     const img = e.decor && assetImage(elements().decor?.[e.decor]?.image);
@@ -684,9 +958,16 @@ function buildPalette() {
       label: e.label || id, brush: { kind: "object", type: id },
       icon: (g) => {
         if (ready(img)) fit(g, img);
-        else { g.fillStyle = COLORS[(e.color || "yellow").toUpperCase()] || COLORS.YELLOW; g.fillRect(8, 8, 24, 24); }
+        else { g.fillStyle = colorOf(e.color, "YELLOW"); g.fillRect(8, 8, 24, 24); }
       },
     };
+  }));
+  // Sin los dibujos de los objetos (la bandera de la meta...): esos se ponen como objetos.
+  const objectArt = new Set(Object.values(elements().objects || {}).map((o) => o.decor).filter(Boolean));
+  section("Lógica", Logic.paletteItems());
+  section("Decorados", Object.entries(elements().decor || {}).filter(([id]) => !objectArt.has(id)).map(([id, e]) => {
+    const img = assetImage(e.image);
+    return { label: e.label || id, brush: { kind: "decor", id }, icon: (g) => ready(img) && fit(g, img) };
   }));
   // Los dibujos llegan después: se repintan los iconos al cargar cada uno.
   for (const img of S.images.values()) img.addEventListener("load", () => repaint.forEach((p) => p()));
@@ -711,6 +992,125 @@ function fillProps() {
     S.project.levels.filter((l) => l !== S.levelName).map((l) => `<option value="${l}">nivel: ${l}</option>`).join("") +
     '<option value="scene:credits">los créditos (fin del juego)</option>';
   next.value = lv.next || "";
+  const music = $("lv-music");
+  music.innerHTML = '<option value="">(sigue la que sonaba)</option><option value="none">silencio</option>' +
+    S.project.music.map((f) => f.split(".")[0]).map((m) => `<option value="${m}">${m}</option>`).join("");
+  music.value = lv.music || "";
+  $("lv-show-title").checked = !!lv.show_title;
+  fillLayers();
+  fillScroll();
+  Logic.renderProps();
+}
+
+// --- Naves: avance de la pantalla y oleadas (core/waves.lua, docs/tecnica/autoscroll.md) ---
+
+const PATHS = { straight: "en línea recta", sine: "haciendo eses", dive: "entra y se para", loop: "da una vuelta", swoop: "baja en curva" };
+const AFTER = { leave: "sigue y se va", dive: "se lanza hacia el jugador", stay: "se queda disparando" };
+const DIRECTIONS = { right: "hacia la derecha", left: "hacia la izquierda", up: "hacia arriba", down: "hacia abajo" };
+
+function fillScroll() {
+  const box = $("scroll-props");
+  const on = viewMode() === "autoscroll";
+  box.hidden = !on;
+  if (!on) { box.replaceChildren(); return; }
+  const v = S.level.view;
+  const sel = (obj, value, onchange) => {
+    const s = document.createElement("select");
+    s.innerHTML = Object.entries(obj).map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
+    s.value = value;
+    s.addEventListener("change", () => changeProp(() => onchange(s.value)));
+    return s;
+  };
+  const num = (value, min, max, step, onchange) => {
+    const i = Object.assign(document.createElement("input"), { type: "number", min, max, step, value });
+    i.addEventListener("change", () => changeProp(() => onchange(Math.max(min, Math.min(max, Number(i.value) || 0)))));
+    return i;
+  };
+  const label = (text, input) => { const l = document.createElement("label"); l.append(text, input); return l; };
+  const enemies = Object.fromEntries(Object.entries(S.project.characters)
+    .filter(([, c]) => c.type !== "player" && (c.views || []).includes("autoscroll")).map(([id, c]) => [id, c.name || id]));
+  const waves = (S.level.waves ||= []);
+  const parts = [
+    Object.assign(document.createElement("h2"), { textContent: "La pantalla avanza" }),
+    label("Hacia", sel(DIRECTIONS, v.direction || "right", (x) => { v.direction = x; })),
+    label("Velocidad (px/s)", num(v.speed ?? 40, 5, 400, 5, (x) => { v.speed = x; })),
+    Object.assign(document.createElement("h2"), { textContent: "Oleadas de enemigos" }),
+  ];
+  if (!Object.keys(enemies).length) parts.push(Object.assign(document.createElement("p"), { className: "small", textContent: "No hay enemigos de naves: créalos en 🧍 Personajes (qué hace: Trayectoria)." }));
+  waves.forEach((w, i) => {
+    const card = document.createElement("div");
+    card.className = "wave";
+    const del = Object.assign(document.createElement("button"), { type: "button", textContent: "🗑", title: "Quitar esta oleada" });
+    del.addEventListener("click", () => changeProp(() => { waves.splice(i, 1); fillScroll(); }));
+    const head = document.createElement("div");
+    head.className = "row wave-head";
+    head.append(Object.assign(document.createElement("b"), { textContent: `Oleada ${i + 1}` }), del);
+    const row = (...els) => { const r = document.createElement("div"); r.className = "row"; r.append(...els); return r; };
+    card.append(head,
+      label("Sale a los (px recorridos)", num(w.at ?? 0, 0, 100000, 10, (x) => { w.at = x; })),
+      label("Enemigo", sel(enemies, w.enemy, (x) => { w.enemy = x; })),
+      row(label("Cuántos", num(w.count ?? 1, 1, 50, 1, (x) => { w.count = x; })),
+        label("Cada (s)", num(w.interval ?? 0.3, 0.05, 10, 0.05, (x) => { w.interval = x; }))),
+      label("Cómo se mueven", sel(PATHS, typeof w.path === "string" ? w.path : "straight", (x) => { w.path = x; })),
+      label("Por dónde entran (0 a 1)", num(w.lane ?? 0.5, 0, 1, 0.05, (x) => { w.lane = x; })),
+      label("Al acabar", sel(AFTER, w.after || "leave", (x) => { w.after = x; })));
+    parts.push(card);
+  });
+  const add = Object.assign(document.createElement("button"), { type: "button", textContent: "＋ Oleada" });
+  add.addEventListener("click", () => changeProp(() => {
+    const last = waves.reduce((m, w) => Math.max(m, w.at || 0), -200);
+    waves.push({ at: last + 200, enemy: Object.keys(enemies)[0] || "", count: 5, interval: 0.3, path: "straight", lane: 0.5 });
+    fillScroll();
+  }));
+  parts.push(add);
+  box.replaceChildren(...parts);
+}
+
+/** Dónde entra cada oleada (la línea del borde de la pantalla cuando la cámara ha avanzado `at`). */
+function drawWaves() {
+  if (viewMode() !== "autoscroll") return;
+  const scr = S.project.screen, T = ts(), z = S.view.zoom;
+  const W = S.level.width * T, H = S.level.height * T;
+  const dir = S.level.view?.direction || "right";
+  ctx.save();
+  ctx.font = "11px system-ui";
+  (S.level.waves || []).forEach((w, i) => {
+    const at = w.at || 0;
+    const horizontal = dir === "right" || dir === "left";
+    const pos = dir === "right" ? at + scr.w : dir === "left" ? W - scr.w - at : dir === "down" ? at + scr.h : H - scr.h - at;
+    ctx.strokeStyle = "rgba(255,119,168,0.9)";
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    if (horizontal) { ctx.moveTo(sx(pos), sy(0)); ctx.lineTo(sx(pos), sy(H)); } else { ctx.moveTo(sx(0), sy(pos)); ctx.lineTo(sx(W), sy(pos)); }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const text = `oleada ${i + 1}: ${w.count || 1}× ${S.project.characters[w.enemy]?.name || w.enemy || "?"}`;
+    const lane = Math.max(0, Math.min(1, w.lane ?? 0.5));
+    const tx = horizontal ? sx(pos) + 4 : sx(lane * W), ty = horizontal ? sy(lane * H) : sy(pos) - 4;
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(tx - 2, ty - 11, ctx.measureText(text).width + 6, 14);
+    ctx.fillStyle = "#ff77a8";
+    ctx.fillText(text, tx, ty);
+  });
+  ctx.restore();
+}
+
+/** El panel de decorados: dónde se ponen y las capas de fondo. */
+function fillLayers() {
+  if (S.layer >= layers().length) S.layer = -1;
+  const sel = $("lv-place");
+  sel.innerHTML = '<option value="back">en el nivel, detrás de los personajes</option>' +
+    '<option value="front">en el nivel, delante de los personajes</option>' +
+    layers().map((l, i) => `<option value="${i}">fondo: ${l.name || `capa ${i + 1}`}</option>`).join("");
+  sel.value = S.layer >= 0 ? String(S.layer) : S.decorFront ? "front" : "back";
+  const layer = currentLayer();
+  $("layer-props").hidden = !layer;
+  if (layer) {
+    $("layer-name").value = layer.name || "";
+    $("layer-factor").value = layer.factor ?? 0.5;
+    $("layer-factor-out").textContent = `×${layer.factor ?? 0.5}`;
+    $("layer-repeat").value = layer.repeat || 0;
+  }
 }
 
 function changeProp(fn) {
@@ -723,6 +1123,36 @@ $("lv-name").addEventListener("change", (ev) => changeProp(() => { S.level.name 
 $("lv-background").addEventListener("change", (ev) => changeProp(() => { S.level.background = ev.target.value; }));
 $("lv-next").addEventListener("change", (ev) => changeProp(() => {
   if (ev.target.value) S.level.next = ev.target.value; else delete S.level.next;
+}));
+$("lv-music").addEventListener("change", (ev) => changeProp(() => {
+  if (ev.target.value) S.level.music = ev.target.value; else delete S.level.music;
+}));
+$("lv-show-title").addEventListener("change", (ev) => changeProp(() => {
+  if (ev.target.checked) S.level.show_title = true; else delete S.level.show_title;
+}));
+$("lv-place").addEventListener("change", (ev) => {
+  const v = ev.target.value;
+  S.layer = v === "back" || v === "front" ? -1 : Number(v);
+  if (S.layer < 0) S.decorFront = v === "front";
+  fillLayers();
+  render();
+});
+$("layer-add").addEventListener("click", () => changeProp(() => {
+  layers().push({ name: `Fondo ${layers().length + 1}`, factor: 0.5, repeat: 0, items: [] });
+  S.layer = layers().length - 1;
+  fillLayers();
+  status("Capa de fondo nueva: pon decorados en ella (cuanto más pequeño el factor, más lejos parece).");
+}));
+$("layer-del").addEventListener("click", () => {
+  const layer = currentLayer();
+  if (!layer || !confirm(`¿Borrar la capa «${layer.name}» y lo que tiene?`)) return;
+  changeProp(() => { layers().splice(S.layer, 1); S.layer = -1; fillLayers(); });
+});
+$("layer-name").addEventListener("change", (ev) => changeProp(() => { currentLayer().name = ev.target.value.trim() || "Fondo"; fillLayers(); }));
+$("layer-factor").addEventListener("input", (ev) => { $("layer-factor-out").textContent = `×${ev.target.value}`; });
+$("layer-factor").addEventListener("change", (ev) => changeProp(() => { currentLayer().factor = Number(ev.target.value); }));
+$("layer-repeat").addEventListener("change", (ev) => changeProp(() => {
+  currentLayer().repeat = Math.max(0, Math.min(10000, Math.round(Number(ev.target.value) || 0)));
 }));
 for (const key of ["width", "height"]) {
   $(`lv-${key}`).addEventListener("change", (ev) => {
@@ -747,6 +1177,7 @@ function resizeLevel(key, n) {
 
 function setLevel(level, name) {
   S.level = level;
+  if (name !== S.levelName) { S.layer = -1; S.sel = null; }
   S.levelName = name;
   S.level.objects ||= [];
   S.tiles = new Map(level.tiles.map((t) => [`${t.x},${t.y}`, t]));
@@ -757,7 +1188,8 @@ async function openProject(name) {
   S.project = await api("GET", `/api/projects/${name}`);
   S.images.clear();
   opaqueCache.clear();
-  S.sheet = loadImage(fileUrl(`src/sprites.png?v=${Date.now()}`));
+  S.stamp = Date.now();
+  S.sheet = loadImage(fileUrl("src/sprites.png"));
   S.brush = null;
   localStorage.setItem("project", name);
   const sel = $("level");
@@ -765,6 +1197,21 @@ async function openProject(name) {
   const last = localStorage.getItem(`level:${name}`);
   await openLevel(S.project.levels.includes(last) ? last : S.project.levels[0]);
   buildPalette();
+}
+
+/** Vuelve a leer el proyecto (tras cambiar dibujos, personajes o el juego)
+ *  sin tocar el nivel que se está editando ni sus cambios sin guardar. */
+async function reloadProject() {
+  S.project = await api("GET", `/api/projects/${S.project.name}`);
+  S.stamp = Date.now();
+  S.images.clear();
+  opaqueCache.clear();
+  S.sheet = loadImage(fileUrl("src/sprites.png"));
+  if (S.brush?.kind === "tile" && !tileElement(S.brush.id)) S.brush = null;
+  if (S.brush?.kind === "object" && !elements().objects?.[S.brush.type] && !S.project.characters[S.brush.character || S.brush.type]) S.brush = null;
+  fillProps();
+  buildPalette();
+  render();
 }
 
 async function openLevel(name) {
@@ -835,75 +1282,64 @@ window.addEventListener("beforeunload", (ev) => { if (S.dirty) ev.preventDefault
 
 // --- Diálogos -------------------------------------------------------------
 
-/** Pide unos campos; `check(valores)` devuelve un error o "" . Resuelve con los valores o null. */
-function ask(title, fields, check) {
-  const dlg = $("dialog");
-  $("dlg-title").textContent = title;
-  $("dlg-error").textContent = "";
-  $("dlg-fields").innerHTML = "";
-  const inputs = fields.map((f) => {
-    const label = document.createElement("label");
-    label.textContent = f.label;
-    const input = Object.assign(document.createElement("input"), { value: f.value || "", placeholder: f.placeholder || "" });
-    label.append(input);
-    $("dlg-fields").append(label);
-    return input;
-  });
-  return new Promise((resolve) => {
-    const onClose = () => {
-      dlg.removeEventListener("close", onClose);
-      resolve(dlg.returnValue === "ok" ? inputs.map((i) => i.value.trim()) : null);
-    };
-    dlg.querySelector("form").onsubmit = (ev) => {
-      const err = ev.submitter?.value === "ok" ? check(inputs.map((i) => i.value.trim())) : "";
-      if (err) { ev.preventDefault(); $("dlg-error").textContent = err; }
-    };
-    dlg.addEventListener("close", onClose);
-    dlg.showModal();
-    inputs[0]?.focus();
-  });
-}
-
-const nameError = (n) => NAME_RE.test(n) ? "" : "El nombre: minúsculas, números y _, empezando por una letra (p. ej. mi_juego).";
-
 async function newProject() {
   if (!confirmDiscard()) return;
+  const { templates } = await api("GET", "/api/projects");
   const v = await ask("Proyecto nuevo",
-    [{ label: "Nombre de la carpeta", placeholder: "mi_juego" }, { label: "Título del juego", placeholder: "Mi juego" }],
+    [{ label: "Nombre de la carpeta", placeholder: "mi_juego" }, { label: "Título del juego", placeholder: "Mi juego" },
+      { label: "Tipo de juego", value: "plataformas", options: (templates || ["plataformas"]).map((t) => [t, TEMPLATE_NAMES[t] || t]) }],
     ([n, t]) => nameError(n) || (t ? "" : "Falta el título."));
   if (!v) return;
   try {
-    await api("POST", "/api/projects", { name: v[0], title: v[1] });
+    await api("POST", "/api/projects", { name: v[0], title: v[1], template: v[2] });
     await refreshProjects(v[0]);
     status(`Proyecto ${v[0]} creado`);
   } catch (e) { status(e.message, true); }
 }
 
-/** Un nivel nuevo de plataformas: suelo en las dos filas de abajo y el jugador
- *  al principio (= new_level de tools/level-editor.py, vista "side"). */
-function blankLevel(title) {
+/** Un nivel nuevo (= new_level de tools/level-editor.py):
+ *  - de lado: suelo en las dos filas de abajo y el jugador al principio;
+ *  - desde arriba: suelo y un muro alrededor, el jugador en medio;
+ *  - naves: el fondo lleno, la pantalla avanza a la derecha y sin oleadas. */
+function blankLevel(title, mode = viewMode()) {
   const T = S.level?.tile_size || elements().tile_size || 32;
-  const width = 100, height = 12;
-  const ground = Object.keys(elements().terrains || {})[0] || "grass";
+  const players = Object.entries(S.project.characters).filter(([, c]) => c.type === "player");
+  const player = (players.find(([, c]) => (c.views || ["side"]).includes(mode)) || players[0])?.[0];
+  const first = (group, fallback) => Object.keys(elements()[group] || {})[0] || fallback;
   const tiles = [];
+  const base = { version: 1, name: title, view: { mode }, tile_size: T, decor: [], parallax: [] };
+  if (mode === "top") {
+    const width = 40, height = 23, floor = first("floors", "meadow"), wall = first("terrains", "stone");
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const edge = x === 0 || y === 0 || x === width - 1 || y === height - 1;
+      tiles.push({ x, y, t: edge ? wall : floor });
+    }
+    return { ...base, width, height, background: "DARK_GREEN", tiles,
+      objects: [{ type: "player", character: player, x: (width / 2) * T + T / 2, y: (height / 2 + 1) * T }] };
+  }
+  if (mode === "autoscroll") {
+    const width = 60, height = Math.ceil((S.project.screen?.h || 360) / T), floor = first("floors", "sea");
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) tiles.push({ x, y, t: floor });
+    return { ...base, view: { mode, direction: "right", speed: 40 }, width, height, background: "DARK_BLUE",
+      map: { enabled: false }, tiles, waves: [],
+      objects: [{ type: "player", character: player, x: 3 * T, y: Math.round(height * T / 2) }] };
+  }
+  const width = 100, height = 12, ground = first("terrains", "grass");
   for (let x = 0; x < width; x++) for (const y of [height - 2, height - 1]) tiles.push({ x, y, t: ground });
-  const player = characters("player")[0]?.[0];
-  return {
-    version: 1, name: title, view: { mode: "side" }, tile_size: T, width, height, background: "BLUE",
-    tiles, objects: [{ type: "player", character: player, x: T * 2, y: (height - 2) * T }],
-    decor: [], parallax: [],
-  };
+  return { ...base, width, height, background: "BLUE", tiles,
+    objects: [{ type: "player", character: player, x: T * 2, y: (height - 2) * T }] };
 }
 
 async function newLevel() {
   if (!confirmDiscard()) return;
   const n = S.project.levels.length + 1;
   const v = await ask("Nivel nuevo",
-    [{ label: "Nombre del archivo", value: `nivel${n}` }, { label: "Título", value: `Nivel ${n}` }],
+    [{ label: "Nombre del archivo", value: `nivel${n}` }, { label: "Título", value: `Nivel ${n}` },
+      { label: "Cómo se juega", value: viewMode(), options: Object.entries(VIEW_NAMES) }],
     ([name]) => nameError(name) || (S.project.levels.includes(name) ? "Ya hay un nivel con ese nombre." : ""));
   if (!v) return;
   try {
-    await api("PUT", `/api/projects/${S.project.name}/levels/${v[0]}`, blankLevel(v[1] || v[0]));
+    await api("PUT", `/api/projects/${S.project.name}/levels/${v[0]}`, blankLevel(v[1] || v[0], v[2]));
     S.project.levels.push(v[0]);
     $("level").innerHTML = S.project.levels.map((l) => `<option>${l}</option>`).join("");
     await openLevel(v[0]);
@@ -1053,6 +1489,26 @@ $("bk-now").addEventListener("click", async () => {
 });
 
 // --- Arranque -------------------------------------------------------------
+
+const moduleContext = {
+  project: () => S.project,
+  reload: reloadProject,
+  url: (path) => `/files/${S.project.name}/${path}`,
+  stamp: () => S.stamp,
+  level: () => S.level,
+};
+initRecursos(moduleContext);
+Logic.initLogica({
+  S, ts, sx, sy, render, drawTile, changeProp, status,
+  zoom: () => S.view.zoom,
+  elements,
+  enemies: () => Object.entries(S.project.characters).filter(([, c]) => c.type !== "player"),
+  enemyName: (id) => S.project.characters[id]?.name,
+  sounds: () => S.project.sounds,
+  music: () => S.project.music.map((f) => f.split(".")[0]),
+});
+initPersonajes(moduleContext);
+initJuego(moduleContext);
 
 new ResizeObserver(resize).observe($("stage"));
 refreshBackup();

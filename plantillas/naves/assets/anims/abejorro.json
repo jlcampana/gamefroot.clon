@@ -1,0 +1,26 @@
+{
+  "source": "assets/ships/abejorro",
+  "scale": 1,
+  "anchor": {
+    "x": 64,
+    "y": 123
+  },
+  "preview_box": {
+    "w": 36,
+    "h": 30
+  },
+  "animations": {
+    "idle": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        {
+          "file": "idle_1.png"
+        },
+        {
+          "file": "idle_2.png"
+        }
+      ]
+    }
+  }
+}

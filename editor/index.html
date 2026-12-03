@@ -3,28 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>gamefroot.clon</title>
+<title>mapach.dev.games</title>
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="favicon.svg">
 </head>
 <body>
 <header>
-  <strong class="logo">gamefroot<span>.clon</span></strong>
-  <label>Proyecto <select id="project"></select></label>
+  <strong class="logo">mapach<span>.dev.games</span></strong>
+  <select id="project" title="Proyecto"></select>
   <button id="new-project" title="Crear un proyecto nuevo">＋</button>
-  <label>Nivel <select id="level"></select></label>
+  <select id="level" title="Nivel"></select>
   <button id="new-level" title="Crear un nivel nuevo">＋</button>
+  <span class="sep"></span>
+  <button id="resources" title="Dibujos, música y sonidos del juego">🖼<span class="lbl"> Recursos</span></button>
+  <button id="characters" title="El jugador y los enemigos: cómo son y qué hacen">🧍<span class="lbl"> Personajes</span></button>
+  <button id="game-settings" title="Título, música del título, vidas...">⚙<span class="lbl"> Juego</span></button>
   <span class="sep"></span>
   <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
   <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
   <button id="save" title="Guardar (Ctrl+S)">Guardar</button>
   <button id="play" class="primary" title="Guardar y jugar este nivel">▶ Probar</button>
   <select id="play-mode" title="Dónde se juega">
-    <option value="window">en ventana</option>
-    <option value="web">en el navegador</option>
+    <option value="window">ventana</option>
+    <option value="web">navegador</option>
   </select>
-  <button id="export" title="Hacer el juego para otros ordenadores o la consola">Exportar…</button>
-  <button id="backup" title="Copia de seguridad en GitHub">☁ Copia</button>
+  <button id="export" title="Hacer el juego para otros ordenadores o la consola">⤓<span class="lbl"> Exportar</span></button>
+  <button id="backup" title="Copia de seguridad en GitHub">☁</button>
   <span id="status"></span>
 </header>
 
@@ -35,7 +39,8 @@
       <div class="tools">
         <button data-tool="paint" class="active" title="Poner (B)">✎ Poner</button>
         <button data-tool="erase" title="Borrar (E; también clic derecho)">⌫ Borrar</button>
-        <button data-tool="move" title="Mover objetos (V)">✥ Mover</button>
+        <button data-tool="move" title="Mover objetos y decorados (V)">✥ Mover</button>
+        <button data-tool="rect" title="Rectángulo: rellena (o borra, con clic derecho) un trozo de baldosas (R)">▭</button>
       </div>
     </section>
     <div id="palette-items"></div>
@@ -55,7 +60,22 @@
     </div>
     <label>Fondo <select id="lv-background"></select></label>
     <label>Después <select id="lv-next"></select></label>
+    <label>Música <select id="lv-music"></select></label>
+    <label class="check"><input type="checkbox" id="lv-show-title"> Mostrar el nombre al empezar</label>
     <p class="small" id="lv-info"></p>
+    <h2>Decorados</h2>
+    <label>Se ponen <select id="lv-place"></select></label>
+    <div id="layer-props" hidden>
+      <label>Nombre de la capa <input id="layer-name" type="text"></label>
+      <label>Lejanía <span class="small" id="layer-factor-out"></span>
+        <input id="layer-factor" type="range" min="0" max="1" step="0.05"
+               title="0 = quieta (el cielo); 1 = se mueve con el nivel; en medio, más lejos cuanto más pequeño"></label>
+      <label>Repetir cada (px, 0 = no) <input id="layer-repeat" type="number" min="0" max="10000" step="16"></label>
+      <button type="button" id="layer-del">🗑 Borrar esta capa</button>
+    </div>
+    <p><button type="button" id="layer-add">＋ Capa de fondo (parallax)</button></p>
+    <div id="scroll-props" hidden></div>
+    <div id="logic-props"></div>
     <h2>Salida del juego</h2>
     <pre id="log"></pre>
   </aside>
@@ -108,6 +128,53 @@
       <button type="button" id="bk-now">Copiar ahora</button>
       <button value="close">Cerrar</button>
       <button type="button" id="bk-save" class="primary">Guardar</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="res-dialog" class="big">
+  <form method="dialog">
+    <h2>Recursos del juego</h2>
+    <nav class="tabs">
+      <button type="button" data-res-tab="images">🖼 Dibujos</button>
+      <button type="button" data-res-tab="music">🎵 Música</button>
+      <button type="button" data-res-tab="sounds">🔊 Sonidos</button>
+    </nav>
+    <div id="res-body" class="dlg-body"></div>
+    <menu><button value="close">Cerrar</button></menu>
+  </form>
+</dialog>
+
+<dialog id="chars-dialog" class="big">
+  <form method="dialog">
+    <h2>Personajes</h2>
+    <div id="chars-body" class="dlg-body"></div>
+    <menu><button value="close">Cerrar</button></menu>
+  </form>
+</dialog>
+
+<dialog id="game-dialog">
+  <form method="dialog">
+    <h2>El juego</h2>
+    <div id="game-body"></div>
+    <p class="error" id="game-error"></p>
+    <menu>
+      <button value="close">Cerrar</button>
+      <button type="button" id="game-save" class="primary">Guardar</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="trigger-dialog" class="trig-dialog">
+  <form method="dialog">
+    <h2 id="trig-title">Disparador</h2>
+    <div id="trig-body"></div>
+    <p class="error" id="trig-error"></p>
+    <menu>
+      <button value="delete" formnovalidate>🗑 Borrar</button>
+      <span class="sep"></span>
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button value="ok" class="primary">Aceptar</button>
     </menu>
   </form>
 </dialog>

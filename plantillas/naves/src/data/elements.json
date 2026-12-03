@@ -1,0 +1,140 @@
+{
+ "tile_size": 32,
+ "tiles": {
+  "rock:top": [
+   414,
+   640
+  ],
+  "rock:fill": [
+   176,
+   640
+  ],
+  "rock:slope_r": [
+   312,
+   640
+  ],
+  "rock:slope_l": [
+   210,
+   640
+  ],
+  "rock:slope_r_low": [
+   380,
+   640
+  ],
+  "rock:slope_r_high": [
+   346,
+   640
+  ],
+  "rock:slope_l_high": [
+   244,
+   640
+  ],
+  "rock:slope_l_low": [
+   278,
+   640
+  ],
+  "sea": [
+   482,
+   640
+  ],
+  "deep": [
+   108,
+   640
+  ],
+  "sand": [
+   448,
+   640
+  ],
+  "island": [
+   142,
+   640
+  ]
+ },
+ "images": {
+  "cloud": [
+   0,
+   640,
+   78,
+   41
+  ],
+  "palm": [
+   80,
+   640,
+   26,
+   40
+  ],
+  "item_power": [
+   542,
+   640,
+   24,
+   18
+  ],
+  "item_bomb": [
+   516,
+   640,
+   24,
+   18
+  ]
+ },
+ "terrains": {
+  "rock": {
+   "label": "Roca",
+   "top": "tiles/rock_top.png",
+   "fill": "tiles/rock_fill.png"
+  }
+ },
+ "platforms": {},
+ "blocks": {},
+ "floors": {
+  "sea": {
+   "label": "Mar",
+   "image": "tiles/floor_sea.png"
+  },
+  "deep": {
+   "label": "Mar profundo",
+   "image": "tiles/floor_deep.png"
+  },
+  "sand": {
+   "label": "Arena",
+   "image": "tiles/floor_sand.png"
+  },
+  "island": {
+   "label": "Isla",
+   "image": "tiles/floor_island.png"
+  }
+ },
+ "decor": {
+  "cloud": {
+   "label": "Nube",
+   "image": "tiles/cloud.png"
+  },
+  "palm": {
+   "label": "Palmera",
+   "image": "tiles/palm.png"
+  },
+  "item_power": {
+   "label": "Mejora de arma (dibujo)",
+   "image": "tiles/item_power.png"
+  },
+  "item_bomb": {
+   "label": "Bomba (dibujo)",
+   "image": "tiles/item_bomb.png"
+  }
+ },
+ "objects": {
+  "power": {
+   "label": "Mejora de arma",
+   "w": 24,
+   "h": 24,
+   "decor": "item_power",
+   "pickup": "power"
+  },
+  "bomb": {
+   "label": "Bomba",
+   "w": 24,
+   "h": 24,
+   "decor": "item_bomb",
+   "pickup": "bomb"
+  }
+ }
+}
