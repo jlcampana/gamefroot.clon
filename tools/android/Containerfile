@@ -1,0 +1,12 @@
+# Imagen para compilar el APK (tools/export.py, destino "android"): Java y
+# las herramientas del SDK de Android (sin Android Studio ni Gradle).
+FROM docker.io/library/fedora:44
+RUN dnf install -y -q --setopt=install_weak_deps=False java-25-openjdk-devel unzip zip curl && dnf clean all
+ENV ANDROID_HOME=/opt/android-sdk BUILD_TOOLS=36.0.0 PLATFORM=34 JAVA_HOME=/usr/lib/jvm/java-25-openjdk
+ENV PATH=$JAVA_HOME/bin:$PATH
+RUN mkdir -p $ANDROID_HOME/cmdline-tools && cd /tmp \
+ && curl -sSLo tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
+ && unzip -q tools.zip -d $ANDROID_HOME/cmdline-tools && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest \
+ && rm tools.zip \
+ && yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null \
+ && $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;36.0.0" "platforms;android-34" >/dev/null

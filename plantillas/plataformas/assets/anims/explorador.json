@@ -1,0 +1,77 @@
+{
+  "source": "assets/explorer",
+  "scale": 1,
+  "anchor": {
+    "anim": "idle",
+    "frame": 0
+  },
+  "preview_box": {
+    "w": 24,
+    "h": 36
+  },
+  "animations": {
+    "idle": {
+      "fps": 2,
+      "loop": true,
+      "frames": [
+        {
+          "file": "idle.png"
+        }
+      ]
+    },
+    "run": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        {
+          "file": "walk_1.png"
+        },
+        {
+          "file": "walk_2.png"
+        }
+      ]
+    },
+    "idle_down": {
+      "fps": 2,
+      "loop": true,
+      "frames": [
+        {
+          "file": "idle_down.png"
+        }
+      ]
+    },
+    "run_down": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        {
+          "file": "walk_down_1.png"
+        },
+        {
+          "file": "walk_down_2.png"
+        }
+      ]
+    },
+    "idle_up": {
+      "fps": 2,
+      "loop": true,
+      "frames": [
+        {
+          "file": "idle_up.png"
+        }
+      ]
+    },
+    "run_up": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        {
+          "file": "walk_up_1.png"
+        },
+        {
+          "file": "walk_up_2.png"
+        }
+      ]
+    }
+  }
+}

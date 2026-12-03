@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gamefroot.clon</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="favicon.svg">
+</head>
+<body>
+<header>
+  <strong class="logo">gamefroot<span>.clon</span></strong>
+  <label>Proyecto <select id="project"></select></label>
+  <button id="new-project" title="Crear un proyecto nuevo">＋</button>
+  <label>Nivel <select id="level"></select></label>
+  <button id="new-level" title="Crear un nivel nuevo">＋</button>
+  <span class="sep"></span>
+  <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
+  <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
+  <button id="save" title="Guardar (Ctrl+S)">Guardar</button>
+  <button id="play" class="primary" title="Guardar y jugar este nivel">▶ Probar</button>
+  <select id="play-mode" title="Dónde se juega">
+    <option value="window">en ventana</option>
+    <option value="web">en el navegador</option>
+  </select>
+  <span id="status"></span>
+</header>
+
+<main>
+  <aside id="palette">
+    <section>
+      <h2>Herramientas</h2>
+      <div class="tools">
+        <button data-tool="paint" class="active" title="Poner (B)">✎ Poner</button>
+        <button data-tool="erase" title="Borrar (E; también clic derecho)">⌫ Borrar</button>
+        <button data-tool="move" title="Mover objetos (V)">✥ Mover</button>
+      </div>
+    </section>
+    <div id="palette-items"></div>
+  </aside>
+
+  <div id="stage">
+    <canvas id="canvas"></canvas>
+    <div id="hint">Rueda: zoom · Espacio o botón central + arrastrar: desplazar · Clic derecho: borrar</div>
+  </div>
+
+  <aside id="props">
+    <h2>Nivel</h2>
+    <label>Nombre <input id="lv-name" type="text"></label>
+    <div class="row">
+      <label>Ancho <input id="lv-width" type="number" min="10" max="1000"></label>
+      <label>Alto <input id="lv-height" type="number" min="6" max="200"></label>
+    </div>
+    <label>Fondo <select id="lv-background"></select></label>
+    <label>Después <select id="lv-next"></select></label>
+    <p class="small" id="lv-info"></p>
+    <h2>Salida del juego</h2>
+    <pre id="log"></pre>
+  </aside>
+</main>
+
+<dialog id="dialog">
+  <form method="dialog">
+    <h2 id="dlg-title"></h2>
+    <div id="dlg-fields"></div>
+    <p class="error" id="dlg-error"></p>
+    <menu>
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button value="ok" class="primary">Aceptar</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="web-player" class="player">
+  <iframe id="web-frame" title="Juego"></iframe>
+  <form method="dialog"><button>Cerrar</button> <a id="web-link" target="_blank">abrir en otra pestaña</a></form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

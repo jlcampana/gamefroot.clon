@@ -1,0 +1,9 @@
+{
+  "wave": "sine",
+  "freq": 1400,
+  "duty": 0.5,
+  "attack": 0,
+  "sustain": 0.02801403264817731,
+  "decay": 0.08,
+  "volume": 0.4
+}

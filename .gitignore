@@ -1,0 +1,23 @@
+# El motor (scripts/install-usagi.sh) y las herramientas compiladas
+bin/
+/build/
+
+# Los proyectos de los usuarios: tienen su propia copia de seguridad
+# (un repositorio aparte, ver docs/decisiones.md)
+/games/
+
+# Exportaciones, salida de los juegos
+/export/
+/logs/
+
+# Copia de core/ dentro de las plantillas (tools/sync-core.sh)
+plantillas/*/src/core/
+plantillas/*/src/shaders/core_*
+
+# Rust
+/server/target/
+
+# Python
+__pycache__/
+
+/docs/html/

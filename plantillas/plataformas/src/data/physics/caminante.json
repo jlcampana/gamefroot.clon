@@ -1,0 +1,7 @@
+{
+  "side": {
+    "speed": 70,
+    "gravity": 1200,
+    "max_fall": 600
+  }
+}

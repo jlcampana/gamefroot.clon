@@ -1,0 +1,11 @@
+{
+  "wave": "saw",
+  "freq": 1600,
+  "slide": -6,
+  "duty": 0.27760816806572064,
+  "attack": 0,
+  "sustain": 0.02,
+  "decay": 0.05,
+  "volume": 0.4,
+  "repeat": 3
+}
