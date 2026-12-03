@@ -253,9 +253,21 @@ fn validate_level(level: &Value) -> Result<()> {
             bail!("falta la lista {key}");
         }
     }
-    let players = obj["objects"].as_array().unwrap().iter().filter(|o| o["type"] == "player").count();
-    if players != 1 {
-        bail!("el nivel necesita exactamente un inicio del jugador (tiene {players})");
+    // Un inicio por jugador: el 1 (sin "slot") es obligatorio; los demás (2..4), opcionales.
+    let mut slots: Vec<u64> = obj["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|o| o["type"] == "player")
+        .map(|o| o["slot"].as_u64().unwrap_or(1))
+        .collect();
+    let firsts = slots.iter().filter(|&&s| s == 1).count();
+    if firsts != 1 {
+        bail!("el nivel necesita exactamente un inicio del jugador (tiene {firsts})");
+    }
+    slots.sort_unstable();
+    if slots.windows(2).any(|w| w[0] == w[1]) || slots.iter().any(|&s| s > 4) {
+        bail!("cada jugador (del 1 al 4) tiene un solo inicio");
     }
     Ok(())
 }
@@ -299,6 +311,11 @@ mod tests {
         assert!(validate_level(&nivel(json!([]))).is_err());
         let dos = json!([{"type": "player", "x": 1, "y": 1}, {"type": "player", "x": 2, "y": 1}]);
         assert!(validate_level(&nivel(dos)).is_err());
+        let con_jugador_2 = json!([{"type": "player", "x": 1, "y": 1}, {"type": "player", "slot": 2, "x": 2, "y": 1}]);
+        assert!(validate_level(&nivel(con_jugador_2)).is_ok());
+        let dos_2 = json!([{"type": "player", "x": 1, "y": 1}, {"type": "player", "slot": 2, "x": 2, "y": 1},
+                           {"type": "player", "slot": 2, "x": 3, "y": 1}]);
+        assert!(validate_level(&nivel(dos_2)).is_err());
     }
 
     #[test]

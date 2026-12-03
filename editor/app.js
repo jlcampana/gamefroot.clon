@@ -15,6 +15,14 @@ import { initJuego } from "./juego.js";
 
 // Formas de pendiente: altura del suelo en el borde izquierdo y en el derecho
 // (fracción de baldosa). = SLOPES de tools/spritelib.py y core/tilemap.lua.
+// Pendientes que ofrece la paleta: (etiqueta, [(dx, forma)...]).
+const SLOPE_BRUSHES = [
+  ["Sube 45°", [[0, "slope_r"]]],
+  ["Baja 45°", [[0, "slope_l"]]],
+  ["Sube suave", [[0, "slope_r_low"], [1, "slope_r_high"]]],
+  ["Baja suave", [[0, "slope_l_high"], [1, "slope_l_low"]]],
+];
+
 const SLOPES = {
   slope_r: [0, 1], slope_l: [1, 0],
   slope_r_low: [0, 0.5], slope_r_high: [0.5, 1],
@@ -41,6 +49,9 @@ const S = {
   hover: null,         // {wx, wy} en píxeles del mundo
   drag: null,
   space: false,
+  layer: -1,           // dónde van los decorados: -1 = el nivel; 0.. = capa de fondo (parallax)
+  decorFront: false,   // en el nivel: delante de los personajes
+  slopeTerrain: null,  // terreno de las pendientes (el último elegido)
   stamp: Date.now(),   // para no usar dibujos viejos de la caché del navegador
 };
 
@@ -206,21 +217,121 @@ function inside(x, y) {
 }
 
 function paintTile(x, y) {
-  if (!inside(x, y) || S.brush?.kind !== "tile") return;
+  const b = S.brush;
+  if (b?.kind === "slope") {
+    for (const [dx, shape] of b.parts) {
+      if (inside(x + dx, y)) S.tiles.set(`${x + dx},${y}`, { x: x + dx, y, t: slopeTerrain(), s: shape });
+    }
+    return;
+  }
+  if (!inside(x, y) || b?.kind !== "tile") return;
   const old = S.tiles.get(`${x},${y}`);
-  if (old && old.t === S.brush.id && !old.s) return;
-  S.tiles.set(`${x},${y}`, { x, y, t: S.brush.id });
+  if (old && old.t === b.id && !old.s) return;
+  S.tiles.set(`${x},${y}`, { x, y, t: b.id });
+}
+
+/** El terreno con el que se hacen las pendientes: el último elegido, o el primero. */
+function slopeTerrain() {
+  const terrains = Object.keys(elements().terrains || {});
+  return terrains.includes(S.slopeTerrain) ? S.slopeTerrain : terrains[0];
+}
+
+// --- Decorados y capas de fondo ---
+
+const snap8 = (v, free) => (free ? Math.round(v) : Math.round(v / 8) * 8);
+
+function decorImage(id) {
+  return assetImage(elements().decor?.[id]?.image);
+}
+
+function decorSize(id) {
+  const img = decorImage(id);
+  return ready(img) ? [img.naturalWidth, img.naturalHeight] : [32, 32];
+}
+
+function layers() {
+  return (S.level.parallax ||= []);
+}
+
+function currentLayer() {
+  return S.layer >= 0 ? layers()[S.layer] || null : null;
+}
+
+/** Dónde se ve cada copia de un elemento de capa, relativo a la vista (en px del
+ *  mundo): como core/level.lua, x_pantalla = x − cámara.x × factor (y se repite). */
+function layerItemPositions(layer, it) {
+  const f = layer.factor ?? 0.5;
+  const [w] = decorSize(it.id);
+  let x = it.x - S.view.x * f;
+  const y = it.y - S.view.y * f;
+  const rep = layer.repeat || 0;
+  if (rep <= 0) return [[x, y]];
+  const out = [];
+  const vw = canvas.getBoundingClientRect().width / S.view.zoom;
+  x -= Math.floor((x + w) / rep) * rep;
+  for (; x < vw && out.length < 200; x += rep) out.push([x, y]);
+  return out;
+}
+
+/** Decorado del nivel bajo el ratón (el de más arriba): índice en level.decor o -1. */
+function hitDecor(wx, wy) {
+  const list = S.level.decor || [];
+  const order = [...list.keys()].sort((a, b) => (!!list[b].front - !!list[a].front) || b - a);
+  for (const i of order) {
+    const d = list[i];
+    const [w, h] = decorSize(d.id);
+    if (wx >= d.x && wx < d.x + w && wy >= d.y && wy < d.y + h) return i;
+  }
+  return -1;
+}
+
+/** Elemento de la capa actual bajo el ratón: índice en sus items o -1. */
+function hitLayerItem(wx, wy) {
+  const layer = currentLayer();
+  if (!layer) return -1;
+  const vx = wx - S.view.x, vy = wy - S.view.y;
+  for (let i = layer.items.length - 1; i >= 0; i--) {
+    const it = layer.items[i];
+    const [w, h] = decorSize(it.id);
+    if (layerItemPositions(layer, it).some(([x, y]) => vx >= x && vx < x + w && vy >= y && vy < y + h)) return i;
+  }
+  return -1;
+}
+
+function placeDecor(wx, wy, free) {
+  const id = S.brush.id;
+  const [w, h] = decorSize(id);
+  const layer = currentLayer();
+  if (layer) {
+    // Se coloca tal y como se verá con la cámara donde está ahora la vista.
+    const f = layer.factor ?? 0.5;
+    layer.items ||= [];
+    layer.items.push({ id, x: snap8(wx - S.view.x + S.view.x * f - w / 2, free), y: snap8(wy - S.view.y + S.view.y * f - h / 2, free) });
+    return;
+  }
+  (S.level.decor ||= []).push({ id, x: snap8(wx - w / 2, free), y: snap8(wy - h / 2, free), front: S.decorFront });
 }
 
 function eraseAt(wx, wy, objectsToo) {
+  if (currentLayer()) {
+    const i = hitLayerItem(wx, wy);
+    if (i >= 0) currentLayer().items.splice(i, 1);
+    return;
+  }
   if (objectsToo) {
     const i = hitObject(wx, wy);
     if (i >= 0) {
-      if (S.level.objects[i].type === "player") {
+      const o = S.level.objects[i];
+      if (o.type === "player" && (o.slot || 1) === 1) {
         status("El inicio del jugador no se borra: muévelo o ponlo en otro sitio.", true);
         return;
       }
       S.level.objects.splice(i, 1);
+      return;
+    }
+    const d = hitDecor(wx, wy);
+    if (d >= 0) {
+      S.level.decor.splice(d, 1);
       return;
     }
   }
@@ -241,10 +352,13 @@ function placeObject(wx, wy) {
   if (p.x > S.level.width * ts() || p.y > S.level.height * ts()) return;
   const objs = S.level.objects;
   if (b.type === "player") {
-    // Un solo inicio del jugador: se mueve el que hay.
-    const old = objs.find((o) => o.type === "player");
-    if (old) Object.assign(old, { character: b.character, x: p.x, y: p.y });
-    else objs.push({ type: "player", character: b.character, x: p.x, y: p.y });
+    // Un inicio por jugador: se mueve el que hay (el 1 no lleva "slot").
+    const slot = b.slot || 1;
+    const old = objs.find((o) => o.type === "player" && (o.slot || 1) === slot);
+    const start = { type: "player", character: b.character, x: p.x, y: p.y };
+    if (slot > 1) start.slot = slot;
+    if (old) Object.assign(old, start);
+    else objs.push(start);
     return;
   }
   if (elements().objects?.[b.type]?.unique) {
@@ -293,6 +407,10 @@ function draw() {
   ctx.fillStyle = COLORS[S.level.background] || COLORS.BLUE;
   ctx.fillRect(sx(0), sy(0), W * z, H * z);
 
+  drawLayers();
+  // Editando una capa de fondo, lo de delante se ve más tenue.
+  const fg = currentLayer() ? 0.3 : 1;
+  ctx.globalAlpha = fg;
   drawDecor(false);
 
   // Baldosas visibles.
@@ -306,8 +424,10 @@ function draw() {
     }
   }
 
-  for (const o of S.level.objects) drawObject(o);
+  for (const o of S.level.objects) drawObject(o, fg);
+  ctx.globalAlpha = fg;
   drawDecor(true);
+  ctx.globalAlpha = 1;
 
   // Rejilla.
   if (T * z >= 12) {
@@ -363,11 +483,27 @@ function drawTile(t, x, y, size) {
 function drawDecor(front) {
   for (const d of S.level.decor || []) {
     if (!!d.front !== front) continue;
-    const img = assetImage(elements().decor?.[d.id]?.image);
+    const img = decorImage(d.id);
     if (ready(img)) {
       ctx.drawImage(img, sx(d.x), sy(d.y), img.naturalWidth * S.view.zoom, img.naturalHeight * S.view.zoom);
     }
   }
+}
+
+/** Las capas de fondo, de lejos a cerca (las que no se editan, más tenues). */
+function drawLayers() {
+  const z = S.view.zoom;
+  layers().forEach((layer, li) => {
+    ctx.globalAlpha = S.layer < 0 || li === S.layer ? 1 : 0.35;
+    for (const it of layer.items || []) {
+      const img = decorImage(it.id);
+      if (!ready(img)) continue;
+      for (const [x, y] of layerItemPositions(layer, it)) {
+        ctx.drawImage(img, x * z, y * z, img.naturalWidth * z, img.naturalHeight * z);
+      }
+    }
+  });
+  ctx.globalAlpha = 1;
 }
 
 /** El primer fotograma de la animación "idle" (o de la primera que haya). */
@@ -382,6 +518,7 @@ function spriteFrame(c) {
 }
 
 function drawObject(o, alpha = 1) {
+  if (o.type === "player" && (o.slot || 1) > 1 && alpha === 1) alpha = 0.85;
   const z = S.view.zoom;
   const b = objectBox(o);
   const c = objectCharacter(o);
@@ -408,7 +545,7 @@ function drawObject(o, alpha = 1) {
   if (z >= 0.75) {
     ctx.font = "11px system-ui";
     ctx.fillStyle = "#fff";
-    ctx.fillText(o.type === "player" ? "Inicio" : objectLabel(o), sx(b.x), sy(b.y) - 3);
+    ctx.fillText(o.type === "player" ? ((o.slot || 1) > 1 ? `Jugador ${o.slot}` : "Inicio") : objectLabel(o), sx(b.x), sy(b.y) - 3);
   }
   ctx.globalAlpha = 1;
 }
@@ -423,25 +560,68 @@ function drawHover() {
     drawObject(o, 0.5);
     return;
   }
-  if (S.tool === "move") {
-    const i = hitObject(S.hover.wx, S.hover.wy);
-    if (i >= 0) {
-      const b = objectBox(S.level.objects[i]);
-      ctx.strokeStyle = "#fff";
+  if (S.tool === "paint" && S.brush?.kind === "decor") {
+    const img = decorImage(S.brush.id);
+    if (ready(img)) {
+      const [w, h] = decorSize(S.brush.id);
+      ctx.globalAlpha = 0.6;
+      ctx.drawImage(img, sx(snap8(S.hover.wx - w / 2)), sy(snap8(S.hover.wy - h / 2)), w * z, h * z);
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
+  if (S.tool === "move" || (S.tool === "erase" && currentLayer())) {
+    const b = hoverBox(S.hover.wx, S.hover.wy);
+    if (b) {
+      ctx.strokeStyle = S.tool === "erase" ? "#ff6b6b" : "#fff";
       ctx.lineWidth = 2;
       ctx.strokeRect(sx(b.x), sy(b.y), b.w * z, b.h * z);
     }
     return;
   }
+  if (S.drag?.rect) {
+    const r = S.drag.rect, [ax, bx] = [Math.min(r.x0, x), Math.max(r.x0, x)], [ay, by] = [Math.min(r.y0, y), Math.max(r.y0, y)];
+    ctx.strokeStyle = S.drag.erase ? "#ff6b6b" : "#fff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sx(ax * T), sy(ay * T), (bx - ax + 1) * T * z, (by - ay + 1) * T * z);
+    return;
+  }
   if (!inside(x, y)) return;
-  if (S.tool === "paint" && S.brush?.kind === "tile") {
+  if ((S.tool === "paint" || S.tool === "rect") && S.brush?.kind === "tile") {
     ctx.globalAlpha = 0.6;
     drawTile({ x, y, t: S.brush.id }, sx(x * T), sy(y * T), T * z);
+    ctx.globalAlpha = 1;
+  }
+  if (S.tool === "paint" && S.brush?.kind === "slope") {
+    ctx.globalAlpha = 0.6;
+    for (const [dx, shape] of S.brush.parts) drawTile({ x: x + dx, y, t: slopeTerrain(), s: shape }, sx((x + dx) * T), sy(y * T), T * z);
     ctx.globalAlpha = 1;
   }
   ctx.strokeStyle = S.tool === "erase" ? "#ff6b6b" : "#fff";
   ctx.lineWidth = 2;
   ctx.strokeRect(sx(x * T), sy(y * T), T * z, T * z);
+}
+
+/** La caja (en el mundo) de lo que se movería o borraría bajo el ratón. */
+function hoverBox(wx, wy) {
+  if (currentLayer()) {
+    const layer = currentLayer();
+    const i = hitLayerItem(wx, wy);
+    if (i < 0) return null;
+    const it = layer.items[i];
+    const [w, h] = decorSize(it.id);
+    const vx = wx - S.view.x, vy = wy - S.view.y;
+    const [x, y] = layerItemPositions(layer, it).find(([x, y]) => vx >= x && vx < x + w && vy >= y && vy < y + h);
+    return { x: x + S.view.x, y: y + S.view.y, w, h };
+  }
+  const i = hitObject(wx, wy);
+  if (i >= 0) return objectBox(S.level.objects[i]);
+  const d = hitDecor(wx, wy);
+  if (d >= 0) {
+    const [w, h] = decorSize(S.level.decor[d].id);
+    return { x: S.level.decor[d].x, y: S.level.decor[d].y, w, h };
+  }
+  return null;
 }
 
 // --- Ratón y teclado ------------------------------------------------------
@@ -465,15 +645,42 @@ canvas.addEventListener("pointerdown", (ev) => {
     return;
   }
   const before = snapshot();
-  if (ev.button === 2 || (ev.button === 0 && S.tool === "erase")) {
+  const layer = currentLayer();
+  const tileBrush = S.brush?.kind === "tile" || S.brush?.kind === "slope";
+  if (ev.button === 0 && S.tool === "rect") {
+    const c = cellAt(w.wx, w.wy);
+    if (layer || S.brush?.kind !== "tile") { status("El rectángulo rellena con baldosas: elige una en la paleta (y «el nivel» en Decorados).", true); return; }
+    S.drag = { rect: { x0: c.x, y0: c.y }, before };
+  } else if (ev.button === 2 && S.tool === "rect" && !layer) {
+    const c = cellAt(w.wx, w.wy);
+    S.drag = { rect: { x0: c.x, y0: c.y }, erase: true, before };
+  } else if (ev.button === 2 || (ev.button === 0 && S.tool === "erase")) {
     S.drag = { erase: true, before, objects: true };
     eraseAt(w.wx, w.wy, true);
   } else if (ev.button === 0 && S.tool === "move") {
-    const i = hitObject(w.wx, w.wy);
-    if (i < 0) return;
-    S.drag = { move: S.level.objects[i], before };
+    if (layer) {
+      const i = hitLayerItem(w.wx, w.wy);
+      if (i < 0) return;
+      const it = layer.items[i];
+      S.drag = { moveItem: it, ox: it.x - w.wx, oy: it.y - w.wy, before };
+    } else {
+      const i = hitObject(w.wx, w.wy);
+      if (i >= 0) S.drag = { move: S.level.objects[i], before };
+      else {
+        const d = hitDecor(w.wx, w.wy);
+        if (d < 0) return;
+        const it = S.level.decor[d];
+        S.drag = { moveItem: it, ox: it.x - w.wx, oy: it.y - w.wy, before };
+      }
+    }
   } else if (ev.button === 0 && S.tool === "paint") {
-    if (S.brush?.kind === "tile") {
+    if (S.brush?.kind === "decor") {
+      placeDecor(w.wx, w.wy, ev.shiftKey);
+      S.drag = { before };
+    } else if (layer) {
+      status("Estás poniendo cosas en una capa de fondo: ahí solo van decorados. Elige «el nivel» en Decorados (a la derecha).", true);
+      return;
+    } else if (tileBrush) {
       S.drag = { paint: true, before };
       const { x, y } = cellAt(w.wx, w.wy);
       paintTile(x, y);
@@ -501,15 +708,27 @@ canvas.addEventListener("pointermove", (ev) => {
   } else if (d?.move) {
     const p = snapObject(w.wx, w.wy);
     if (p.x <= S.level.width * ts() && p.y <= S.level.height * ts()) Object.assign(d.move, p);
+  } else if (d?.moveItem) {
+    d.moveItem.x = snap8(w.wx + d.ox, ev.shiftKey);
+    d.moveItem.y = snap8(w.wy + d.oy, ev.shiftKey);
   }
   const c = cellAt(w.wx, w.wy);
   $("lv-info").textContent = `Casilla ${c.x}, ${c.y} · ${Math.round(w.wx)}, ${Math.round(w.wy)} px`;
   render();
 });
 
-function endDrag() {
+function endDrag(ev) {
   const d = S.drag;
   S.drag = null;
+  if (d?.rect && S.hover) {
+    const c = cellAt(S.hover.wx, S.hover.wy);
+    for (let y = Math.min(d.rect.y0, c.y); y <= Math.max(d.rect.y0, c.y); y++) {
+      for (let x = Math.min(d.rect.x0, c.x); x <= Math.max(d.rect.x0, c.x); x++) {
+        if (d.erase) S.tiles.delete(`${x},${y}`);
+        else paintTile(x, y);
+      }
+    }
+  }
   if (d?.before !== undefined && d.before !== snapshot()) pushUndo(d.before);
   render();
 }
@@ -546,6 +765,7 @@ document.addEventListener("keydown", (ev) => {
   if (k === "b") setTool("paint");
   if (k === "e") setTool("erase");
   if (k === "v") setTool("move");
+  if (k === "r") setTool("rect");
   const step = 64 / S.view.zoom;
   if (k === "arrowleft") S.view.x -= step;
   if (k === "arrowright") S.view.x += step;
@@ -627,7 +847,8 @@ function buildPalette() {
       btn.append(icon.canvas, Object.assign(document.createElement("span"), { textContent: it.label }));
       btn.addEventListener("click", () => {
         S.brush = it.brush;
-        setTool("paint");
+        if (it.brush.kind === "tile" && elements().terrains?.[it.brush.id]) { S.slopeTerrain = it.brush.id; repaint.forEach((p) => p()); }
+        if (S.tool !== "rect" || it.brush.kind !== "tile") setTool("paint");
         for (const b of root.querySelectorAll(".item")) b.classList.toggle("active", b === btn);
       });
       grid.append(btn);
@@ -640,6 +861,27 @@ function buildPalette() {
       const img = assetImage(e.image || e.top);
       return { label: e.label || id, brush: { kind: "tile", id }, icon: (g) => ready(img) && fit(g, img) };
     }));
+    // Pendientes, del último terreno elegido (= SLOPE_BRUSHES de tools/level-editor.py).
+    if (sec === "terrains" && viewMode() === "side" && Object.keys(elements().terrains || {}).length) {
+      section("Pendientes", SLOPE_BRUSHES.map(([label, parts]) => ({
+        label, brush: { kind: "slope", parts },
+        icon: (g) => {
+          const img = assetImage(elements().terrains[slopeTerrain()]?.top);
+          if (!ready(img)) return;
+          const n = parts.length, size = 40 / Math.max(n, 1.25);
+          parts.forEach(([dx, shape], i) => {
+            const [l, r] = SLOPES[shape];
+            const x = (40 - size * n) / 2 + i * size, y = 40 - size - (40 - size) / 2;
+            g.save();
+            g.beginPath();
+            g.moveTo(x, y + size); g.lineTo(x, y + size - l * size); g.lineTo(x + size, y + size - r * size); g.lineTo(x + size, y + size);
+            g.closePath(); g.clip();
+            g.drawImage(img, x, y, size, size);
+            g.restore();
+          });
+        },
+      })));
+    }
   }
   const charItem = (type) => ([id, c]) => ({
     label: c.name || id,
@@ -654,6 +896,17 @@ function buildPalette() {
     },
   });
   section("Jugador", characters("player").map(charItem("player")));
+  // Con varios jugadores (⚙ Juego), un inicio para cada uno.
+  const maxPlayers = S.project.game?.players?.max || 1;
+  if (maxPlayers > 1) {
+    const first = characters("player")[0];
+    const extra = [];
+    for (let slot = 2; slot <= maxPlayers; slot++) {
+      const it = charItem("player")(first);
+      extra.push({ ...it, label: `Jugador ${slot}`, brush: { ...it.brush, slot } });
+    }
+    if (first) section("Más jugadores", extra);
+  }
   section("Enemigos", characters("enemy").map(charItem("enemy")));
   section("Objetos", Object.entries(elements().objects || {}).map(([id, e]) => {
     const img = e.decor && assetImage(elements().decor?.[e.decor]?.image);
@@ -664,6 +917,12 @@ function buildPalette() {
         else { g.fillStyle = colorOf(e.color, "YELLOW"); g.fillRect(8, 8, 24, 24); }
       },
     };
+  }));
+  // Sin los dibujos de los objetos (la bandera de la meta...): esos se ponen como objetos.
+  const objectArt = new Set(Object.values(elements().objects || {}).map((o) => o.decor).filter(Boolean));
+  section("Decorados", Object.entries(elements().decor || {}).filter(([id]) => !objectArt.has(id)).map(([id, e]) => {
+    const img = assetImage(e.image);
+    return { label: e.label || id, brush: { kind: "decor", id }, icon: (g) => ready(img) && fit(g, img) };
   }));
   // Los dibujos llegan después: se repintan los iconos al cargar cada uno.
   for (const img of S.images.values()) img.addEventListener("load", () => repaint.forEach((p) => p()));
@@ -693,6 +952,25 @@ function fillProps() {
     S.project.music.map((f) => f.split(".")[0]).map((m) => `<option value="${m}">${m}</option>`).join("");
   music.value = lv.music || "";
   $("lv-show-title").checked = !!lv.show_title;
+  fillLayers();
+}
+
+/** El panel de decorados: dónde se ponen y las capas de fondo. */
+function fillLayers() {
+  if (S.layer >= layers().length) S.layer = -1;
+  const sel = $("lv-place");
+  sel.innerHTML = '<option value="back">en el nivel, detrás de los personajes</option>' +
+    '<option value="front">en el nivel, delante de los personajes</option>' +
+    layers().map((l, i) => `<option value="${i}">fondo: ${l.name || `capa ${i + 1}`}</option>`).join("");
+  sel.value = S.layer >= 0 ? String(S.layer) : S.decorFront ? "front" : "back";
+  const layer = currentLayer();
+  $("layer-props").hidden = !layer;
+  if (layer) {
+    $("layer-name").value = layer.name || "";
+    $("layer-factor").value = layer.factor ?? 0.5;
+    $("layer-factor-out").textContent = `×${layer.factor ?? 0.5}`;
+    $("layer-repeat").value = layer.repeat || 0;
+  }
 }
 
 function changeProp(fn) {
@@ -711,6 +989,30 @@ $("lv-music").addEventListener("change", (ev) => changeProp(() => {
 }));
 $("lv-show-title").addEventListener("change", (ev) => changeProp(() => {
   if (ev.target.checked) S.level.show_title = true; else delete S.level.show_title;
+}));
+$("lv-place").addEventListener("change", (ev) => {
+  const v = ev.target.value;
+  S.layer = v === "back" || v === "front" ? -1 : Number(v);
+  if (S.layer < 0) S.decorFront = v === "front";
+  fillLayers();
+  render();
+});
+$("layer-add").addEventListener("click", () => changeProp(() => {
+  layers().push({ name: `Fondo ${layers().length + 1}`, factor: 0.5, repeat: 0, items: [] });
+  S.layer = layers().length - 1;
+  fillLayers();
+  status("Capa de fondo nueva: pon decorados en ella (cuanto más pequeño el factor, más lejos parece).");
+}));
+$("layer-del").addEventListener("click", () => {
+  const layer = currentLayer();
+  if (!layer || !confirm(`¿Borrar la capa «${layer.name}» y lo que tiene?`)) return;
+  changeProp(() => { layers().splice(S.layer, 1); S.layer = -1; fillLayers(); });
+});
+$("layer-name").addEventListener("change", (ev) => changeProp(() => { currentLayer().name = ev.target.value.trim() || "Fondo"; fillLayers(); }));
+$("layer-factor").addEventListener("input", (ev) => { $("layer-factor-out").textContent = `×${ev.target.value}`; });
+$("layer-factor").addEventListener("change", (ev) => changeProp(() => { currentLayer().factor = Number(ev.target.value); }));
+$("layer-repeat").addEventListener("change", (ev) => changeProp(() => {
+  currentLayer().repeat = Math.max(0, Math.min(10000, Math.round(Number(ev.target.value) || 0)));
 }));
 for (const key of ["width", "height"]) {
   $(`lv-${key}`).addEventListener("change", (ev) => {
@@ -735,6 +1037,7 @@ function resizeLevel(key, n) {
 
 function setLevel(level, name) {
   S.level = level;
+  if (name !== S.levelName) S.layer = -1;
   S.levelName = name;
   S.level.objects ||= [];
   S.tiles = new Map(level.tiles.map((t) => [`${t.x},${t.y}`, t]));

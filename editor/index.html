@@ -39,7 +39,8 @@
       <div class="tools">
         <button data-tool="paint" class="active" title="Poner (B)">✎ Poner</button>
         <button data-tool="erase" title="Borrar (E; también clic derecho)">⌫ Borrar</button>
-        <button data-tool="move" title="Mover objetos (V)">✥ Mover</button>
+        <button data-tool="move" title="Mover objetos y decorados (V)">✥ Mover</button>
+        <button data-tool="rect" title="Rectángulo: rellena (o borra, con clic derecho) un trozo de baldosas (R)">▭</button>
       </div>
     </section>
     <div id="palette-items"></div>
@@ -62,6 +63,17 @@
     <label>Música <select id="lv-music"></select></label>
     <label class="check"><input type="checkbox" id="lv-show-title"> Mostrar el nombre al empezar</label>
     <p class="small" id="lv-info"></p>
+    <h2>Decorados</h2>
+    <label>Se ponen <select id="lv-place"></select></label>
+    <div id="layer-props" hidden>
+      <label>Nombre de la capa <input id="layer-name" type="text"></label>
+      <label>Lejanía <span class="small" id="layer-factor-out"></span>
+        <input id="layer-factor" type="range" min="0" max="1" step="0.05"
+               title="0 = quieta (el cielo); 1 = se mueve con el nivel; en medio, más lejos cuanto más pequeño"></label>
+      <label>Repetir cada (px, 0 = no) <input id="layer-repeat" type="number" min="0" max="10000" step="16"></label>
+      <button type="button" id="layer-del">🗑 Borrar esta capa</button>
+    </div>
+    <p><button type="button" id="layer-add">＋ Capa de fondo (parallax)</button></p>
     <h2>Salida del juego</h2>
     <pre id="log"></pre>
   </aside>
