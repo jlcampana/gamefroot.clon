@@ -44,6 +44,7 @@ Un editor web para hacer juegos 2D sin programar, inspirado en GameFroot, que ex
 
 - **Los juegos se tienen que poder jugar con mandos de consola**, no solo con teclado: en el ordenador (Linux, Windows), en el navegador y en la consola Android.
 - Base que ya hay: Usagi traduce el mando a sus acciones (`BTN1` = A/Cruz, `BTN2` = B/Círculo, cruceta y stick = direcciones). El parche del fork lee cada mando por separado (un jugador por mando, `input.gamepads()`), y el kit lo usa en `core/kit/game/controls.lua`. En el APK de Android, `MainActivity.java` traduce el mando a teclas.
+- **Límite en Android:** el WebView de la app no tiene la API Gamepad, así que `MainActivity.java` convierte los botones del mando en teclas (A → Z, B → X, Start → Enter...). Para un jugador va bien, pero todos los mandos se ven como el mismo teclado: en la consola no hay un mando por jugador. Si hace falta, habría que pasar los mandos a la página por JavaScript (un puente desde Java) o hacer una app nativa en lugar del WebView.
 - Pendiente de comprobar: que el mando funcione en la versión web (la API Gamepad del navegador) y en la consola, con los mandos de casa. Y que el editor deje elegir qué hace cada botón (saltar, disparar...) y muestre los controles en el juego.
 
 ## Hitos
