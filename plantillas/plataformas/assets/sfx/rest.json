@@ -1,0 +1,12 @@
+{
+  "wave": "sine",
+  "freq": 600,
+  "slide": -1,
+  "duty": 0.4,
+  "attack": 0,
+  "sustain": 0.2,
+  "decay": 0.5,
+  "vib_depth": 0.058810546550616925,
+  "vib_speed": 12.910160029981983,
+  "volume": 0.4
+}

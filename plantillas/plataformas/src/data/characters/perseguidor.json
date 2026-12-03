@@ -1,0 +1,27 @@
+{
+  "name": "Perseguidor",
+  "type": "enemy",
+  "behavior": "chaser",
+  "views": [
+    "side",
+    "top"
+  ],
+  "color": "dark_purple",
+  "size": {
+    "w": 48,
+    "h": 48
+  },
+  "shadow": {
+    "style": "alpha",
+    "size": "auto",
+    "opacity": 0.4,
+    "shrink_in_air": true
+  },
+  "anims": {},
+  "stats": {
+    "hp": 3,
+    "points": 300,
+    "damage": 1,
+    "sight": 280
+  }
+}

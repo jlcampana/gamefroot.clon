@@ -1,0 +1,57 @@
+{
+  "cell": 128,
+  "anchor_x": 64,
+  "foot_y": 128,
+  "anims": {
+    "idle": {
+      "frames": [
+        1
+      ],
+      "fps": 2,
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        2,
+        3
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "idle_down": {
+      "frames": [
+        4
+      ],
+      "fps": 2,
+      "loop": true
+    },
+    "run_down": {
+      "frames": [
+        5,
+        6
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "idle_up": {
+      "frames": [
+        7
+      ],
+      "fps": 2,
+      "loop": true
+    },
+    "run_up": {
+      "frames": [
+        8,
+        9
+      ],
+      "fps": 8,
+      "loop": true
+    }
+  },
+  "top_y": 88,
+  "footprint": {
+    "side": 15,
+    "top": 17
+  }
+}

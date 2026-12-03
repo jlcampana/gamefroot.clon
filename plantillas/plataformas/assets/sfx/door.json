@@ -1,0 +1,11 @@
+{
+  "wave": "noise",
+  "freq": 90,
+  "slide": 0,
+  "duty": 0.3,
+  "attack": 0,
+  "sustain": 0.25,
+  "decay": 0.25,
+  "lowpass": 0.15,
+  "volume": 0.7
+}

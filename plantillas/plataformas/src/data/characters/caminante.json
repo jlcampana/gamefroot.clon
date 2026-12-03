@@ -1,0 +1,25 @@
+{
+  "name": "Caminante",
+  "type": "enemy",
+  "behavior": "walker",
+  "views": [
+    "side"
+  ],
+  "color": "orange",
+  "size": {
+    "w": 56,
+    "h": 48
+  },
+  "shadow": {
+    "style": "alpha",
+    "size": "auto",
+    "opacity": 0.4,
+    "shrink_in_air": true
+  },
+  "anims": {},
+  "stats": {
+    "hp": 2,
+    "points": 150,
+    "damage": 1
+  }
+}
