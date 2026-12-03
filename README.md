@@ -12,7 +12,7 @@ scripts/install-deps.sh         # Pillow y lo que piden las herramientas de Pyth
 cd server && cargo run --release   # abre http://127.0.0.1:7878
 ```
 
-Para usarlo desde otros ordenadores de casa: `cargo run --release -- --host 0.0.0.0` y entrar en `http://<servidor>:7878`.
+Para usarlo desde otros ordenadores de casa, como servicio siempre encendido y con contraseña: [docs/nazarick.md](docs/nazarick.md).
 
 Hace falta: Rust, Python 3 con Pillow y, para exportar a Android, podman.
 
@@ -21,6 +21,8 @@ Hace falta: Rust, Python 3 con Pillow y, para exportar a Android, podman.
 - **Proyecto nuevo** (＋): copia la plantilla de plataformas (`plantillas/plataformas/`), con un personaje, dos enemigos, baldosas, sonidos y música propios.
 - **Niveles:** poner baldosas (terrenos, plataformas, bloques), el inicio del jugador, enemigos y objetos (la meta, monedas...); borrar con clic derecho; mover objetos; deshacer (Ctrl+Z); guardar (Ctrl+S). Tamaño, color de fondo y nivel siguiente en el panel de la derecha.
 - **▶ Probar:** guarda y lo juega empezando en ese nivel, en el navegador (exportación web) o en una ventana de Usagi con recarga en vivo (si el servidor corre en el mismo ordenador).
+- **Exportar…:** el juego completo para Windows, Linux, Android (APK) o web, para descargar.
+- **☁ Copia:** copia de seguridad automática de los proyectos en un repositorio de GitHub.
 
 ## Cómo funciona
 

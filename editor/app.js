@@ -807,6 +807,8 @@ async function save() {
     S.dirty = false;
     updateTitle();
     status(`Guardado ${S.levelName} (${new Date().toLocaleTimeString()})`);
+    // La copia de seguridad se sube en segundo plano: su estado, en un momento.
+    setTimeout(refreshBackup, 3000);
     return true;
   } catch (e) {
     status(`No se pudo guardar: ${e.message}`, true);
@@ -956,10 +958,102 @@ function watchLog() {
 }
 
 $("play").addEventListener("click", play);
+
+// --- Exportar -------------------------------------------------------------
+
+$("export").addEventListener("click", () => {
+  $("export-result").textContent = "";
+  $("export-dialog").showModal();
+});
+
+for (const btn of document.querySelectorAll("[data-target]")) {
+  btn.addEventListener("click", async () => {
+    if (!(await save())) return;
+    const target = btn.dataset.target;
+    const all = document.querySelectorAll("[data-target]");
+    all.forEach((b) => { b.disabled = true; });
+    const result = $("export-result");
+    result.textContent = `Exportando para ${btn.textContent.split("\n")[0].trim()}…` +
+      (target === "android" ? " (la primera vez tarda varios minutos)" : "");
+    const t0 = Date.now();
+    try {
+      const { url } = await api("POST", `/api/projects/${S.project.name}/export`, { target });
+      const secs = Math.round((Date.now() - t0) / 1000);
+      const name = url.split("/").pop();
+      result.innerHTML = "";
+      result.append(`Listo en ${secs} s: `, Object.assign(document.createElement("a"), { href: url, download: name, textContent: `descargar ${name}` }));
+    } catch (e) {
+      result.textContent = `No se pudo exportar: ${e.message}`;
+    } finally {
+      all.forEach((b) => { b.disabled = false; });
+    }
+  });
+}
 $("web-player").addEventListener("close", () => { $("web-frame").src = "about:blank"; });
-$("play-mode").value = localStorage.getItem("play-mode") || "window";
+// En ventana solo tiene sentido si el servidor está en este ordenador.
+const sameMachine = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+$("play-mode").value = localStorage.getItem("play-mode") || (sameMachine ? "window" : "web");
+
+// --- Copia de seguridad ---------------------------------------------------
+
+function showBackup({ config, status }) {
+  const btn = $("backup");
+  btn.classList.toggle("ok", config.enabled && !status.error);
+  btn.classList.toggle("fail", config.enabled && !!status.error);
+  btn.title = !config.enabled ? "Copia de seguridad en GitHub (desactivada)"
+    : status.error ? `Copia de seguridad: ${status.error}`
+    : `Copia de seguridad: subida ${status.last_push || "pendiente"}`;
+  const lines = [];
+  if (status.last_commit) lines.push(`Último guardado: ${status.last_commit}`);
+  lines.push(status.pushing ? "Subiendo a GitHub…" : `Última subida a GitHub: ${status.last_push || "todavía ninguna"}`);
+  $("bk-status").textContent = config.enabled ? lines.join(" · ") : "Desactivada.";
+  $("bk-error").textContent = status.error || "";
+}
+
+async function refreshBackup() {
+  try { showBackup(await api("GET", "/api/backup")); } catch { /* sin servidor */ }
+}
+
+$("backup").addEventListener("click", async () => {
+  const data = await api("GET", "/api/backup");
+  const c = data.config;
+  $("bk-enabled").checked = c.enabled;
+  $("bk-remote").value = c.remote;
+  $("bk-user").value = c.user;
+  $("bk-token").value = "";
+  $("bk-token").placeholder = c.has_token ? "(guardado: escribe otro para cambiarlo)" : "github_pat_…";
+  $("bk-name").value = c.author_name;
+  $("bk-email").value = c.author_email;
+  showBackup(data);
+  $("backup-dialog").showModal();
+});
+
+$("bk-save").addEventListener("click", async () => {
+  try {
+    const data = await api("PUT", "/api/backup", {
+      enabled: $("bk-enabled").checked, remote: $("bk-remote").value, user: $("bk-user").value,
+      token: $("bk-token").value, author_name: $("bk-name").value, author_email: $("bk-email").value,
+    });
+    $("bk-token").value = "";
+    $("bk-token").placeholder = data.config.has_token ? "(guardado: escribe otro para cambiarlo)" : "github_pat_…";
+    showBackup(data);
+    $("bk-status").textContent = "Configuración guardada. " + $("bk-status").textContent;
+  } catch (e) { $("bk-error").textContent = e.message; }
+});
+
+$("bk-now").addEventListener("click", async () => {
+  $("bk-now").disabled = true;
+  $("bk-error").textContent = "";
+  $("bk-status").textContent = "Subiendo a GitHub…";
+  try {
+    await api("POST", "/api/backup/now");
+  } catch (e) { $("bk-error").textContent = e.message; }
+  await refreshBackup();
+  $("bk-now").disabled = false;
+});
 
 // --- Arranque -------------------------------------------------------------
 
 new ResizeObserver(resize).observe($("stage"));
+refreshBackup();
 refreshProjects().catch((e) => status(`No hay conexión con el servidor: ${e.message}`, true));

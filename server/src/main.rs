@@ -9,6 +9,7 @@
 //! un proyecto es un juego de Usagi listo para `tools/dev.sh <proyecto>`.
 
 mod api;
+mod backup;
 mod play;
 mod projects;
 
@@ -24,6 +25,8 @@ pub struct AppState {
     pub root: PathBuf,
     /// El juego arrancado desde el editor (uno a la vez).
     pub player: play::Player,
+    /// Copia de seguridad de games/ en GitHub.
+    pub backup: backup::Backup,
 }
 
 pub type Shared = Arc<AppState>;
@@ -39,21 +42,23 @@ fn find_root(start: &Path) -> Option<PathBuf> {
 struct Args {
     port: u16,
     host: std::net::IpAddr,
+    password_file: Option<PathBuf>,
     open: bool,
     root: Option<PathBuf>,
 }
 
 fn parse_args() -> Result<Args> {
-    let mut args = Args { port: 7878, host: [127, 0, 0, 1].into(), open: true, root: None };
+    let mut args = Args { port: 7878, host: [127, 0, 0, 1].into(), password_file: None, open: true, root: None };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--port" => args.port = it.next().context("falta el puerto")?.parse()?,
             "--host" => args.host = it.next().context("falta la dirección")?.parse()?,
+            "--password-file" => args.password_file = Some(it.next().context("falta el archivo")?.into()),
             "--no-open" => args.open = false,
             "--root" => args.root = Some(it.next().context("falta la carpeta")?.into()),
             "-h" | "--help" => {
-                println!("gamefroot-server [--host IP] [--port N] [--no-open] [--root CARPETA]\n  --host 0.0.0.0  para entrar desde otros ordenadores de casa");
+                println!("gamefroot-server [--host IP] [--port N] [--password-file ARCHIVO] [--no-open] [--root CARPETA]\n  --host 0.0.0.0           para entrar desde otros ordenadores de casa\n  --password-file ARCHIVO  pide esa contraseña (el navegador la pregunta; el usuario da igual)");
                 std::process::exit(0);
             }
             other => bail!("opción desconocida: {other}"),
@@ -77,8 +82,22 @@ async fn main() -> Result<()> {
     };
     std::fs::create_dir_all(root.join("games"))?;
 
-    let state = Arc::new(AppState { root: root.clone(), player: play::Player::default() });
-    let app = api::router(state);
+    let state = Arc::new(AppState { root: root.clone(), player: play::Player::default(), backup: backup::Backup::default() });
+    let password = match &args.password_file {
+        Some(p) => {
+            let pw = std::fs::read_to_string(p).with_context(|| format!("leyendo {}", p.display()))?;
+            let pw = pw.trim().to_string();
+            if pw.is_empty() {
+                bail!("{} está vacío", p.display());
+            }
+            Some(pw)
+        }
+        None => None,
+    };
+    if password.is_none() && !args.host.is_loopback() {
+        eprintln!("AVISO: sin --password-file, cualquiera de la red puede cambiar los proyectos.");
+    }
+    let app = api::router(state, password);
 
     // Por defecto, solo en este ordenador: el editor escribe en el disco.
     // Con --host 0.0.0.0, desde la red de casa (nazarick).

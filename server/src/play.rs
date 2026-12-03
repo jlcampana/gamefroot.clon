@@ -6,7 +6,7 @@
 
 use std::fs::{self, File};
 use std::os::unix::process::CommandExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 
@@ -79,39 +79,31 @@ impl Player {
     }
 }
 
-/// Exporta el proyecto a web (tools/export.py: prepara core/, letras,
-/// sprites y música, y llama a `usagi export --target web` con la plantilla
-/// del fork) y lo descomprime en export/<proyecto>/web/, que se sirve en
-/// /play/<proyecto>/web/. Devuelve esa URL. Tarda unos segundos.
-///
-/// Con `level`, el juego empieza en ese nivel: se exporta con
-/// src/data/probar.json (lo lee el main.lua de la plantilla), que se borra
-/// al terminar para que no acabe en una exportación normal.
-pub fn export_web(root: &Path, project: &str, level: Option<&str>) -> Result<String> {
-    let dir = projects::game_dir(root, project)?;
+/// Destinos de exportación que ofrece el editor: (destino de
+/// tools/export.py, extensión del archivo que deja).
+pub const TARGETS: &[(&str, &str)] = &[("linux", "zip"), ("windows", "zip"), ("android", "apk"), ("web", "zip")];
+
+// Una exportación a la vez: comparten la copia de core/, las letras y los
+// sprites que prepara tools/export.py.
+static EXPORTING: Mutex<()> = Mutex::new(());
+
+/// Ejecuta tools/export.py (prepara core/, letras, sprites y música, y
+/// llama a `usagi export` con las plantillas del fork) y deja el resultado
+/// en `out`. Devuelve la ruta del archivo.
+fn run_export(root: &Path, project: &str, target: &str, out: &Path) -> Result<PathBuf> {
+    projects::game_dir(root, project)?;
     if !root.join("bin/usagi").is_file() {
         bail!("falta el motor (bin/usagi): ejecuta scripts/install-usagi.sh");
     }
-    // Una exportación a la vez (comparten export/ y la copia de core/).
-    static EXPORTING: Mutex<()> = Mutex::new(());
-    let _guard = EXPORTING.lock().unwrap_or_else(|e| e.into_inner());
-    let probar = dir.join("src/data/probar.json");
-    if let Some(level) = level {
-        if !projects::valid_name(level) {
-            bail!("nombre de nivel no válido: {level:?}");
-        }
-        fs::write(&probar, serde_json::json!({ "level": level }).to_string())?;
-    }
-    let result = export_web_inner(root, project);
-    let _ = fs::remove_file(&probar);
-    result
-}
-
-fn export_web_inner(root: &Path, project: &str) -> Result<String> {
-    let out = root.join("export").join(project);
+    let ext = TARGETS
+        .iter()
+        .find(|(t, _)| *t == target)
+        .map(|(_, e)| *e)
+        .ok_or_else(|| anyhow::anyhow!("destino desconocido: {target}"))?;
     let res = Command::new("python3")
         .arg(root.join("tools/export.py"))
-        .args([project, "web"])
+        .args([project, target, "--out"])
+        .arg(out)
         .current_dir(root)
         .stdin(Stdio::null())
         .output()
@@ -121,7 +113,44 @@ fn export_web_inner(root: &Path, project: &str) -> Result<String> {
         let tail: Vec<&str> = text.trim().lines().rev().take(8).collect();
         bail!("no se pudo exportar: {}", tail.into_iter().rev().collect::<Vec<_>>().join("\n"));
     }
-    let zip = out.join(format!("{project}-web.zip"));
+    let file = out.join(format!("{project}-{target}.{ext}"));
+    if !file.is_file() {
+        bail!("la exportación no dejó {}", file.display());
+    }
+    Ok(file)
+}
+
+/// Exporta el proyecto para jugarlo fuera del editor: export/<p>/<p>-<destino>.<ext>.
+/// Devuelve la URL para descargarlo. Android tarda unos minutos la primera vez
+/// (crea el contenedor con el SDK).
+pub fn export(root: &Path, project: &str, target: &str) -> Result<String> {
+    let _guard = EXPORTING.lock().unwrap_or_else(|e| e.into_inner());
+    let file = run_export(root, project, target, &root.join("export").join(project))?;
+    let name = file.file_name().unwrap().to_string_lossy();
+    Ok(format!("/export/{project}/{name}"))
+}
+
+/// "Probar en el navegador": exporta a web en export/<p>/probar/ y lo
+/// descomprime en export/<p>/probar/web/, que se sirve en
+/// /export/<p>/probar/web/. Devuelve esa URL. Tarda unos segundos.
+///
+/// Con `level`, el juego empieza en ese nivel: se exporta con
+/// src/data/probar.json (lo lee el main.lua de la plantilla), que se borra
+/// al terminar para que no acabe en una exportación normal.
+pub fn export_web(root: &Path, project: &str, level: Option<&str>) -> Result<String> {
+    let dir = projects::game_dir(root, project)?;
+    let _guard = EXPORTING.lock().unwrap_or_else(|e| e.into_inner());
+    let probar = dir.join("src/data/probar.json");
+    if let Some(level) = level {
+        if !projects::valid_name(level) {
+            bail!("nombre de nivel no válido: {level:?}");
+        }
+        fs::write(&probar, serde_json::json!({ "level": level }).to_string())?;
+    }
+    let out = root.join("export").join(project).join("probar");
+    let result = run_export(root, project, "web", &out);
+    let _ = fs::remove_file(&probar);
+    let zip = result?;
     let web = out.join("web");
     let _ = fs::remove_dir_all(&web);
     let ok = Command::new("python3")
@@ -135,7 +164,7 @@ fn export_web_inner(root: &Path, project: &str) -> Result<String> {
     }
     // Para no reutilizar una versión vieja que el navegador tenga guardada.
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
-    Ok(format!("/play/{project}/web/index.html?v={stamp}"))
+    Ok(format!("/export/{project}/probar/web/index.html?v={stamp}"))
 }
 
 /// Las últimas líneas de la salida del juego.

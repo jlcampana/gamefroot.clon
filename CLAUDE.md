@@ -11,7 +11,8 @@ Editor web para hacer juegos 2D sin programar (inspirado en GameFroot) que expor
 ## Estructura
 
 ```
-server/       servidor en Rust (axum): API, sirve el editor y los archivos de los proyectos, prueba los juegos
+server/       servidor en Rust (axum): API (api.rs), proyectos (projects.rs), probar y exportar (play.rs),
+              copia de seguridad en GitHub (backup.rs), contraseña opcional (--password-file)
 editor/       el editor web (HTML/CSS/JS sin compilar): index.html, app.js, style.css
 plantillas/   plantillas de proyecto nuevo (plataformas/: un juego del kit completo, CC0)
 games/        los proyectos (cada uno, un juego de Usagi: games/<p>/src/ es el proyecto de Usagi)
@@ -28,4 +29,6 @@ bin/usagi     el motor (scripts/install-usagi.sh; en .gitignore)
 - El formato de los datos es el del kit (`docs/tecnica/niveles.md` y el `CLAUDE.md` de usagi-core, cuyas reglas de `core/` siguen valiendo). El editor web debe escribir lo mismo que `tools/level-editor.py`.
 - Lo que debe coincidir en dos sitios: autotiling y pendientes (`core/tilemap.lua` = `tileImage`/`SLOPES` de `editor/app.js`); dibujo de sprites (`Anim.draw` = `drawObject`).
 - Motor: siempre `./bin/usagi` (versión de `.usagi-version`, del fork `jlcampana/usagi`).
-- Servidor: `cd server && cargo run -- --no-open` → http://127.0.0.1:7878.
+- Servidor: `cd server && cargo run -- --no-open` → http://127.0.0.1:7878. En nazarick, como servicio: docs/nazarick.md.
+- Pruebas: `tests/run.sh` (Lua de core/ y `cargo test`). Las de la interfaz se han hecho con Playwright y Chrome sin ventana (fuera del repo).
+- Al probar el servidor, usa `XDG_CONFIG_HOME` apuntando a una carpeta temporal para no tocar la configuración real de la copia de seguridad (`~/.config/gamefroot-clon/`).
