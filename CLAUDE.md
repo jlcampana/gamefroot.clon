@@ -19,7 +19,7 @@ editor/       el editor web (HTML/CSS/JS sin compilar, módulos ES): index.html,
               logica.js (mecanismos y disparadores), sfx.js (sintetizador = tools/sfxlib.py)
 plantillas/   plantillas de proyecto nuevo: plataformas/ (la de por defecto), arriba/, naves/ (CC0)
 games/        los proyectos (cada uno, un juego de Usagi: games/<p>/src/ es el proyecto de Usagi)
-core/         librería Lua común y el kit de juego (core/kit/), copiada de usagi-core
+core/         librería Lua común y el kit de juego (core/kit/), venida de usagi-core (archivado)
 tools/        herramientas de Python de usagi-core (empaquetar sprites, exportar, editores Tk, dev.sh...)
 scripts/      instalar el motor (del fork) y dependencias
 docs/tecnica/ documentación técnica de usagi-core: formato de niveles (niveles.md), kit, física...
@@ -29,7 +29,8 @@ bin/usagi     el motor (scripts/install-usagi.sh; en .gitignore)
 ## Convenciones
 
 - Todo en español: código comentado, mensajes, documentación y commits.
-- El formato de los datos es el del kit (`docs/tecnica/niveles.md` y el `CLAUDE.md` de usagi-core, cuyas reglas de `core/` siguen valiendo). El editor web debe escribir lo mismo que `tools/level-editor.py`.
+- **Lee `docs/tecnica/reglas.md` antes de tocar `core/`, `tools/` o los juegos:** las reglas de Usagi y del código (State solo con datos, escenas, `require`, colores desde 1, texto con `core/text.lua`...), el mapa de `core/` y del kit. Vienen de usagi-core, que está archivado: este repositorio es independiente.
+- El formato de los datos es el del kit (`docs/tecnica/niveles.md`). El editor web debe escribir lo mismo que `tools/level-editor.py`.
 - Lo que debe coincidir en dos sitios: autotiling y pendientes (`core/tilemap.lua` = `tileImage`/`SLOPES` de `editor/app.js`); dibujo de sprites (`Anim.draw` = `drawObject`); el sintetizador (`tools/sfxlib.py` = `editor/sfx.js`); personaje nuevo (`tools/character-editor.py` = `personajes.js`); nombres comunes de las animaciones y sus sustitutos (`Anim.resolve` de `core/anim.lua` = `resolve_anim` de `tools/spritelib.py` = `resolveAnim` de `editor/comun.js`).
 - Dibujo y script van por separado: el personaje (`data/characters/`) es el script; el dibujo (`assets/anims/`) se puede cambiar por objeto del nivel (`"sprite"`). Ver `docs/tecnica/sprites-y-animacion.md`, 6.3.
 - Motor: siempre `./bin/usagi` (versión de `.usagi-version`, del fork `jlcampana/usagi`).

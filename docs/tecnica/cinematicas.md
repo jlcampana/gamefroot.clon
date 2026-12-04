@@ -65,7 +65,7 @@ Sirven para presentar a un jefe, para los diálogos o para el "¡NIVEL SUPERADO!
 | un **disparador** | acción `{"action": "cutscene", "name": "<id>"}` |
 | al **empezar** el nivel | `"on_start": "<id>"` en el nivel |
 | al **completarlo** | `"on_finish": "<id>"`: se reproduce antes del resultado o del nivel siguiente |
-| un **jefe aparece** | `"intro": "<id>"` en su personaje: la primera vez que sale en pantalla |
+| un **jefe aparece** | `"intro": "<id>"` en su personaje: la primera vez que sale en pantalla. **Hasta entonces espera quieto** (`e.asleep`): con su visión larga, si no, atacaría desde fuera de la pantalla y se presentaría ya lanzado |
 | un **jefe muere** | `"defeat": "<id>"` en su personaje |
 
 Mientras dura, el juego se para: los jugadores no se mueven, los enemigos esperan y el minimapa se esconde.

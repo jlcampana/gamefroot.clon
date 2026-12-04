@@ -21,6 +21,15 @@ return {
   diff_normal = { es = "NORMAL", en = "NORMAL", ja = "ふつう" },
   diff_hard = { es = "DIFÍCIL", en = "HARD", ja = "むずかしい" },
 
+  -- Menú de pausa (core/kit/game/pause.lua)
+  pause_title = { es = "PAUSA", en = "PAUSE", ja = "ポーズ" },
+  pause_continue = { es = "Continuar", en = "Continue", ja = "つづける" },
+  pause_music = { es = "Música: < {n} >", en = "Music: < {n} >", ja = "おんがく: < {n} >" },
+  pause_to_title = { es = "Volver al título", en = "Back to title", ja = "タイトルへ もどる" },
+  pause_help = { es = "arriba/abajo: elegir   izquierda/derecha: cambiar   saltar: aceptar",
+                 en = "up/down: choose   left/right: change   jump: accept",
+                 ja = "うえ/した: えらぶ   ひだり/みぎ: かえる   ジャンプ: けってい" },
+
   -- Resultado y créditos
   stage_clear = { es = "¡NIVEL SUPERADO!", en = "STAGE CLEAR!", ja = "ステージクリア!" },
   game_over = { es = "GAME OVER", en = "GAME OVER", ja = "ゲームオーバー" },

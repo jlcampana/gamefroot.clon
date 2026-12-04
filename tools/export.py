@@ -31,6 +31,7 @@ para jugarlo en tus aparatos, pero no para publicarlo.
 """
 
 import argparse
+import contextlib
 import hashlib
 import importlib.util
 import functools
@@ -221,12 +222,29 @@ def install_android(apk, log=print):
     log(f"  instalado en el aparato conectado ({apk.name})")
 
 
+@contextlib.contextmanager
+def without_engine_pause():
+    """usagi.conf con pause_menu = false mientras dura (el APK: el menú de
+    pausa del kit sustituye al de Usagi); después, como estaba."""
+    conf = spritelib.USAGI_CONF
+    original = conf.read_text()
+    lines = [l for l in original.splitlines() if not re.match(r"^\s*pause_menu\s*=", l)]
+    conf.write_text("\n".join(lines + ["pause_menu = false"]) + "\n")
+    try:
+        yield
+    finally:
+        conf.write_text(original)
+
+
 def export(game, dest, out_dir, log=print):
     target, asset = TARGETS[dest]
     if dest == "android":
         # Siempre una web nueva: antes se reutilizaba la que hubiera en export/ y
-        # el APK salía con una versión vieja del juego.
-        web = export(game, "web", out_dir, log=lambda m: None)
+        # el APK salía con una versión vieja del juego. Y sin el menú de pausa de
+        # Usagi (su letra de serie es diminuta en la consola): sale el del kit,
+        # con la letra del juego (core/kit/game/pause.lua).
+        with without_engine_pause():
+            web = export(game, "web", out_dir, log=lambda m: None)
         out = android(game, web, out_dir, log)
         shown = out.relative_to(spritelib.ROOT) if out.is_relative_to(spritelib.ROOT) else out
         log(f"  {dest:14} -> {shown} ({out.stat().st_size // 1024} KB)")

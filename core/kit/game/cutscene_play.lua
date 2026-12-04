@@ -134,6 +134,7 @@ function CutscenePlay.check_characters(g)
     local key = e.obj_index or e.kind
     if c and c.intro and not g.intro_done[key] and Camera.is_visible(g.camera, e) then
       g.intro_done[key] = true
+      e.asleep = nil   -- ya puede actuar (core/kit/entities/enemies/init.lua)
       CutscenePlay.start(g, c.intro)
       return
     end

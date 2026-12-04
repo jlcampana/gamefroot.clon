@@ -32,6 +32,7 @@ local Debug = require("core.debug")
 local Level = require("core.level")
 local Shadow = require("core.shadow")
 local Controls = require("game.controls")
+local Pause = require("core.kit.game.pause")
 local Combat = require("core.kit.game.combat")
 local Hud = require("core.kit.game.hud")
 local Characters = require("core.characters")
@@ -136,6 +137,7 @@ local function members(lv)
 end
 
 function M.init()
+  State.pause = nil
   local lv = level_data(State.level_name or "level1")
   local stats = PlayerStats.ensure(members(lv))
 
@@ -271,6 +273,8 @@ local function game_over()
 end
 
 function M.update(dt)
+  -- El menú de pausa propio (si el de Usagi está desactivado: game/pause.lua).
+  if Pause.update() then return end
   local g = State.level
   local lv = level_data(g.name)
   local view = view_of(lv)
@@ -638,6 +642,7 @@ function M.draw()
   if not g.cutscene then LevelTitle.draw(g, lv.data) end
   CutscenePlay.draw(g)
   WorldPlay.draw_overlay()
+  Pause.draw()
   M.apply_lighting(g, lv, cam)
   if State.debug then
     Debug.draw(cam, { players = active, enemies = g.enemies, bullets = g.bullets,

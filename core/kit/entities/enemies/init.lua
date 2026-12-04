@@ -94,6 +94,10 @@ function Enemies.spawn(id, x, y, opts)
   e.anims = Characters.anims(c, sprite)   -- pose -> animación (solo con su dibujo)
   e.light = c.light
   e.phases = c.phases        -- jefes: cambios de stats al bajar la vida (Enemy.check_phases)
+  -- Un jefe con presentación ("intro") espera quieto hasta que se ve: si no,
+  -- con su visión larga, atacaría desde fuera de la pantalla antes de salir
+  -- su cinemática (CutscenePlay.check_characters lo despierta).
+  e.asleep = c.intro ~= nil or nil
   e.phase = 0
   cls.init(e, opts)
   Difficulty.scale_after_init(e, d)
@@ -124,7 +128,7 @@ function Enemies.update_all(list, ctx, dt)
     if e.alive then
       local cls = Enemies.class_of(e)
       ctx.player = Group.nearest(ctx.players, e.x + e.w / 2, e.y + e.h / 2)
-      if ctx.player then
+      if ctx.player and not e.asleep then
         cls.update(e, ctx, dt)
       end
       cls.animate(e, cls, e.anims or {}, dt)
