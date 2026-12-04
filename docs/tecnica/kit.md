@@ -7,7 +7,7 @@
 | | Dónde | Qué es |
 |---|---|---|
 | **Kit** | `core/kit/scenes/` | título (con logotipo, "Nueva partida" y la lista de niveles opcional), "¿Quién juega?" / "Elige personaje", la escena de juego (`level`), los créditos del final (`credits`, `data/credits.json`), el resultado |
-| | `core/kit/game/` | la entrada (`controls.lua`), vidas y puntos, combate, marcador, dificultad, acciones de los disparadores, objetos, mapa, mundos, cinemáticas, el menú de pausa propio (`pause.lua`: solo sale sin el de Usagi, como en el APK de Android, [exportar.md](exportar.md)) |
+| | `core/kit/game/` | la entrada (`controls.lua`), vidas y puntos, combate, marcador, dificultad, acciones de los disparadores, objetos, mapa, mundos, cinemáticas, el menú de pausa propio (`pause.lua`: solo sale sin el de Usagi, como en la web y el APK de Android, [exportar.md](exportar.md)) |
 | | `core/kit/entities/` | el jugador, las balas, los enemigos (todas las IA) |
 | **El juego** | `games/<juego>/src/main.lua` | qué escenas registra (las del kit y las suyas) y sus IA propias (`Enemies.register`) |
 | | `games/<juego>/src/game/controls.lua` | **el punto de enganche de la entrada**: qué teclas y mandos mueven al jugador. Normalmente es una línea, `return require("core.kit.game.controls")` (la entrada del kit: teclado, mitades del teclado y mandos); para cambiarla, se copia aquí y se edita. Las pruebas del juego lo sustituyen por el bot. |

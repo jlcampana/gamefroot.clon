@@ -134,14 +134,16 @@ function Controls.read(source)
   return action_intent(nil)
 end
 
--- ¿Se ha pulsado pausa? Esc, P o Enter (en el APK de Android, Start y
--- Select/Atrás llegan como Enter y Esc: tools/android/). Con el menú de pausa
+-- ¿Se ha pulsado pausa? Esc, P o Enter, o Start en un mando (con nuestro
+-- parche: input.start_pressed; en el APK de Android, Start y Select/Atrás
+-- llegan como Enter y Esc: tools/android/). Con el menú de pausa
 -- de Usagi (pause_menu = true, lo normal) estas teclas se las queda Usagi y
 -- esto nunca es true; el menú propio (game/pause.lua) solo sale cuando está
--- desactivado, como en el APK (tools/export.py).
+-- desactivado, como en la web y el APK (tools/export.py).
 function Controls.pause_pressed()
   return input.key_pressed(input.KEY_ESCAPE) or input.key_pressed(input.KEY_P)
     or input.key_pressed(input.KEY_ENTER)
+    or (raw.start_pressed ~= nil and raw.start_pressed())
 end
 
 -- Intención vacía (cinemáticas, jugador muerto, pausa propia...).
