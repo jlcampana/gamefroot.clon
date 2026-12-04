@@ -23,6 +23,13 @@ export function initPersonajes(context) {
   $("chars-dialog").addEventListener("close", stopPreview);
 }
 
+/** Abre el diálogo de personajes: con un id, directamente en ese personaje. */
+export function openCharacters(id) {
+  if (id && P().characters[id]) edit(id);
+  else showList();
+  $("chars-dialog").showModal();
+}
+
 const P = () => ctx.project();
 const behaviors = () => P().behaviors || {};
 

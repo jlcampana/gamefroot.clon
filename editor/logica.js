@@ -150,17 +150,39 @@ function cellBox(m) {
 /** Lo de la lógica que hay en una casilla: {kind, id} o null (lo de arriba primero). */
 export function hit(cell) {
   const inBox = (b) => cell.x >= b.x && cell.x < b.x + b.w && cell.y >= b.y && cell.y < b.y + b.h;
-  for (let i = mechs().length - 1; i >= 0; i--) if (inBox(cellBox(mechs()[i]))) return { kind: "mech", id: mechs()[i].id };
+  for (let i = mechs().length - 1; i >= 0; i--) {
+    if (!hidden(mechs()[i].id) && inBox(cellBox(mechs()[i]))) return { kind: "mech", id: mechs()[i].id };
+  }
   for (let i = triggers().length - 1; i >= 0; i--) {
     const z = triggers()[i].zone;
-    if (z && inBox({ x: z[0], y: z[1], w: z[2], h: z[3] })) return { kind: "trigger", id: triggers()[i].id };
+    if (z && !hidden(triggers()[i].id) && inBox({ x: z[0], y: z[1], w: z[2], h: z[3] })) return { kind: "trigger", id: triggers()[i].id };
   }
   return null;
 }
 
 export function find(sel) {
-  if (!sel) return null;
-  return sel.kind === "mech" ? mechs().find((m) => m.id === sel.id) : triggers().find((t) => t.id === sel.id);
+  if (sel?.kind === "mech") return mechs().find((m) => m.id === sel.id) || null;
+  if (sel?.kind === "trigger") return triggers().find((t) => t.id === sel.id) || null;
+  return null;
+}
+
+/** Oculto en el editor (el ojo de la lista de la escena): no se dibuja ni se toca. */
+const hidden = (id) => E.S.hiddenIds?.has(id);
+
+/** Lo de la lógica para la lista de la escena: [{sel, label, icon}]. */
+export function sceneItems() {
+  return [
+    ...mechs().map((m) => ({ sel: { kind: "mech", id: m.id }, label: `${m.id} · ${MECH_TYPES[m.type]?.[0] || m.type}` })),
+    ...triggers().filter((t) => t.zone).map((t) => ({ sel: { kind: "trigger", id: t.id }, label: `⚡ ${t.id}` })),
+  ];
+}
+
+/** Dónde está (en baldosas) para centrar la vista: {x, y, w, h}. */
+export function boxOf(sel) {
+  const o = find(sel);
+  if (!o) return null;
+  if (sel.kind === "trigger") return o.zone ? { x: o.zone[0], y: o.zone[1], w: o.zone[2], h: o.zone[3] } : null;
+  return cellBox(o);
 }
 
 export function move(sel, dx, dy) {
@@ -210,7 +232,7 @@ export function draw(ctx, preview) {
   const sel = E.S.sel;
   ctx.save();
   for (const t of triggers()) {
-    if (!t.zone) continue;
+    if (!t.zone || hidden(t.id)) continue;
     const [x, y, w, h] = t.zone;
     ctx.fillStyle = "rgba(255,236,39,0.12)";
     ctx.fillRect(X(x), Y(y), L(w), L(h));
@@ -222,6 +244,7 @@ export function draw(ctx, preview) {
     label(ctx, `⚡ ${t.id}${t.do?.length ? "" : " (sin acciones)"}`, X(x) + 3, Y(y) + 13, "#ffec27");
   }
   for (const m of mechs()) {
+    if (hidden(m.id)) continue;
     const b = cellBox(m);
     ctx.globalAlpha = 1;
     switch (m.type) {
@@ -326,14 +349,19 @@ const options = (obj, value) => {
 };
 const number = (value, min, max, step = 1) => el("input", { type: "number", min, max, step, value });
 
-/** El panel de lo seleccionado (a la derecha) y la lista de disparadores. */
+/** Las propiedades de lo seleccionado, si es de la lógica (app.js las pone en el panel de la derecha). */
+export function selectionProps() {
+  const o = find(E.S.sel);
+  if (!o) return [];
+  return E.S.sel.kind === "mech" ? mechProps(o) : triggerSummary(o);
+}
+
+/** La lista de disparadores del nivel (pestaña Niveles) y, a través de app.js, el panel de la derecha. */
 export function renderProps() {
   const box = $("logic-props");
   if (!box || !E.S.level) return;
-  const o = find(E.S.sel);
+  E.refresh?.();
   const parts = [];
-  if (o && E.S.sel.kind === "mech") parts.push(...mechProps(o));
-  if (o && E.S.sel.kind === "trigger") parts.push(...triggerSummary(o, true));
   parts.push(el("h2", {}, "Disparadores"));
   const list = triggers();
   if (!list.length) parts.push(el("p", { class: "small" }, "Ninguno todavía. Pon una zona ⚡ (paleta, Lógica) o un botón, o añade uno aquí:"));

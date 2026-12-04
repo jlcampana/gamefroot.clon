@@ -5,6 +5,7 @@
 //!   GET  /api/projects/{p}                      todo lo que usa el editor
 //!   GET  /api/projects/{p}/levels/{l}           un nivel
 //!   PUT  /api/projects/{p}/levels/{l}           guarda (o crea) un nivel
+//!   DELETE /api/projects/{p}/levels/{l}         borra un nivel (no el último)
 //!   POST /api/projects/{p}/play {level, debug}  lo prueba en Usagi
 //!   POST /api/projects/{p}/play-web {level}     lo exporta a web: {url}
 //!   POST /api/play/stop                         cierra el juego
@@ -88,7 +89,7 @@ pub fn router(state: Shared, password: Option<String>) -> Router {
     let app = Router::new()
         .route("/api/projects", get(list).post(create))
         .route("/api/projects/{p}", get(load))
-        .route("/api/projects/{p}/levels/{l}", get(get_level).put(put_level))
+        .route("/api/projects/{p}/levels/{l}", get(get_level).put(put_level).delete(delete_level))
         .route("/api/projects/{p}/play", post(play_start))
         .route("/api/projects/{p}/log", get(log))
         .route("/api/projects/{p}/play-web", post(play_web))
@@ -153,6 +154,12 @@ async fn put_level(
 ) -> ApiResult {
     projects::put_level(&s.root, &p, &l, &body)?;
     after_change(&s, format!("{p}: nivel {l}"));
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn delete_level(State(s): State<Shared>, Path((p, l)): Path<(String, String)>) -> ApiResult {
+    projects::delete_level(&s.root, &p, &l)?;
+    after_change(&s, format!("{p}: borrado el nivel {l}"));
     Ok(Json(json!({"ok": true})))
 }
 

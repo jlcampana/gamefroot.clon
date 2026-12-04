@@ -304,6 +304,32 @@ pub fn put_level(root: &Path, project: &str, level: &str, data: &Value) -> Resul
     Ok(())
 }
 
+/// Borra un nivel: lo quita del índice y de los "next" de los demás (que pasan
+/// a terminar el juego). No se borra el último que queda.
+pub fn delete_level(root: &Path, project: &str, level: &str) -> Result<()> {
+    let path = level_path(root, project, level)?;
+    let dir = game_dir(root, project)?;
+    let names = level_names(&dir)?;
+    if !path.is_file() {
+        bail!("no existe el nivel {level}");
+    }
+    if names.len() <= 1 {
+        bail!("es el único nivel del juego: no se puede borrar");
+    }
+    fs::remove_file(&path)?;
+    let rest: Vec<String> = names.into_iter().filter(|n| n != level).collect();
+    for other in &rest {
+        let p = level_path(root, project, other)?;
+        let Ok(mut data) = read_json(&p) else { continue };
+        if data.get("next").and_then(Value::as_str) == Some(level) {
+            data.as_object_mut().map(|o| o.remove("next"));
+            write_json(&p, &data)?;
+        }
+    }
+    write_json(&dir.join("src/data/levels/index.json"), &json!({"levels": rest}))?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -343,6 +369,26 @@ mod tests {
         assert!(validate_level(&lv).is_err());
         lv["width"] = json!(5000);
         assert!(validate_level(&lv).is_err());
+    }
+
+    #[test]
+    fn borrar_niveles() {
+        let root = std::env::temp_dir().join(format!("gfc-niveles-{}", std::process::id()));
+        let dir = root.join("games/juego");
+        fs::create_dir_all(dir.join("src/data/levels")).unwrap();
+        fs::write(dir.join("src/main.lua"), "").unwrap();
+        let mut uno = nivel(json!([{"type": "player", "x": 1, "y": 1}]));
+        put_level(&root, "juego", "uno", &uno).unwrap();
+        uno["next"] = json!("dos");
+        put_level(&root, "juego", "tres", &uno).unwrap();
+        put_level(&root, "juego", "dos", &nivel(json!([{"type": "player", "x": 1, "y": 1}]))).unwrap();
+        delete_level(&root, "juego", "dos").unwrap();
+        assert_eq!(level_names(&dir).unwrap(), ["uno", "tres"]);
+        assert!(get_level(&root, "juego", "dos").is_err());
+        assert!(get_level(&root, "juego", "tres").unwrap().get("next").is_none());
+        delete_level(&root, "juego", "uno").unwrap();
+        assert!(delete_level(&root, "juego", "tres").is_err(), "el último no se borra");
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
