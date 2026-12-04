@@ -45,7 +45,7 @@ Con la disposición de GameFroot (sus ideas, no su marca ni sus dibujos):
 - **El servidor corre en nazarick** (Ubuntu, en casa). Mi hijo diseña desde su ordenador con el navegador (`http://nazarick:7878`), sin instalar nada.
 - Los proyectos se guardan en el disco de nazarick.
 - Escucha en la red de casa con `--host 0.0.0.0` y pide contraseña con `--password-file` (autenticación básica de HTTP: el navegador la pregunta una vez). Desde fuera de casa, mejor por una VPN como Tailscale que abriendo el puerto.
-- Servicio de systemd de usuario: `scripts/install-servicio.sh`. Cómo instalarlo todo: [nazarick.md](nazarick.md).
+- Se instala de una vez con `curl -fsSL https://raw.githubusercontent.com/jlcampana/gamefroot.clon/main/scripts/instalar.sh | bash` (`scripts/instalar.sh`: Ubuntu/Debian o Fedora, dependencias, Rust, el motor del fork y el servicio de systemd de usuario). Detalles: [nazarick.md](nazarick.md).
 
 ## Copia de seguridad: repositorio en GitHub
 

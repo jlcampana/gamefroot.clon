@@ -59,7 +59,9 @@ echo "Compilando el servidor..."
 mkdir -p "$CONF"
 chmod 700 "$CONF"
 if [[ ! -s "$PASSWORD_FILE" ]]; then
-  read -rsp "Contraseña para entrar en el editor: " pw; echo
+  # De la terminal, no de stdin: con "curl ... | bash" (scripts/instalar.sh),
+  # stdin es el propio script.
+  read -rsp "Contraseña para entrar en el editor: " pw </dev/tty; echo
   [[ -n "$pw" ]] || { echo "La contraseña no puede estar vacía." >&2; exit 1; }
   (umask 077 && printf '%s\n' "$pw" > "$PASSWORD_FILE")
 fi
