@@ -57,7 +57,7 @@ tools/pack-sprites.py --game shmup   # coloca las extra en sprites.png -> src/da
 
 Ejemplos:
 - `game_poc`: x8y12pxDenkiChip a escala 2, la misma que los juegos nuevos de `tools/new-game.py` (antes, la de Usagi y Silver para los títulos).
-- `shmup`: Silver para todo (a escala 1: en una pantalla estrecha caben más letras) y monogram para los títulos.
+- `shmup`: x8y12pxDenkiChip a escala 2, como los demás. Antes, Silver a escala 1, para que cupieran más letras a lo ancho; pero en una consola apaisada (la RG) el juego vertical se encoge y las letras se quedaban enanas (lo vio el beta tester).
 
 ## Letras del español que le faltan a una fuente
 

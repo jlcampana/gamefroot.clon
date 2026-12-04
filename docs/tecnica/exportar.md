@@ -99,6 +99,8 @@ Usagi no exporta a Android, pero su versión web funciona en el navegador de And
 - **sin el botón "Click to play"**: arranca sola;
 - **con los botones de la consola convertidos en teclas.** El navegador de Android no pasa el mando a la página, así que la app traduce: cruceta y stick = flechas; A (y L1) = Z = BTN1; B (y R1) = X = BTN2; X/Y = C = BTN3; Start = Enter (menú de pausa); Select y Atrás = Escape.
 
+**Con el menú de pausa del kit.** El de Usagi siempre usa su letra de serie, diminuta en la consola. Para el APK, `export.py` genera la web con `pause_menu = false` (solo mientras exporta: `usagi.conf` vuelve a quedar como estaba). Así sale el menú de pausa del kit, `core/kit/game/pause.lua`, con la letra y el idioma del juego. Se abre con Start (Enter) o Select/Atrás (Esc). En el PC, la web y la Steam Deck sigue el de Usagi, porque el juego no puede leer el Start de un mando y el de Usagi sí.
+
 **Cada vez, una web nueva.** El APK lleva dentro la versión web, y `export.py` la genera siempre de nuevo. Antes reutilizaba la que hubiera en `export/` y el APK de Kiko salió con una versión vieja del juego.
 
 **Las imágenes, de 4096 px como mucho.** En la WebView de Android, una textura de más de 4096 px no se dibuja: el juego sale con los textos pero sin ningún dibujo, y `adb logcat -s usagi` se llena de "texture ... is not renderable". Le pasaba a Kiko (`sprites.png` de 3072×5220) y a `game_poc` (2048×4208). El empaquetador ahora mantiene la hoja en 4096 como mucho ([sprites-y-animacion.md](sprites-y-animacion.md)). Probado en la RG 55G1: Kiko, `shmup` y `game_poc` se ven bien.

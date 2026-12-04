@@ -13,7 +13,8 @@
 --   "info": {"music": ...}    en data/game.json: la de la pantalla de título
 --
 -- Estado (solo datos): State.music = { current = pista o nil, level = la del
--- nivel o nil }.
+-- nivel o nil }. El volumen (0-10, el menú de pausa propio: game/pause.lua)
+-- se guarda con la partida: State.save.music_volume.
 
 local I18n = require("core.i18n")
 
@@ -38,11 +39,28 @@ function Music.play(track, loop, restart)
   s.current = track
   if not track then
     music.stop()
-  elseif loop == false then
-    music.play(I18n.asset("music", track))     -- con versión por idioma, esa
   else
-    music.loop(I18n.asset("music", track))
+    -- Con versión por idioma, esa; y con el volumen del menú de pausa.
+    music.play_ex(I18n.asset("music", track), Music.volume(), 1, 0, loop ~= false)
   end
+end
+
+-- El volumen de la música, de 0 a 1 (State.save.music_volume, de 0 a 10; por
+-- defecto 10). Multiplica el del menú de pausa de Usagi, si lo hay.
+function Music.volume()
+  local v = State and State.save and State.save.music_volume
+  return (v or 10) / 10
+end
+
+-- Cambia el volumen (0-10) de lo que suena y lo guarda.
+function Music.set_volume(v)
+  v = math.max(0, math.min(10, v))
+  if State.save then
+    State.save.music_volume = v
+    usagi.save(State.save)
+  end
+  if st().current then music.mutate(Music.volume(), 1, 0) end
+  return v
 end
 
 -- La música de un nivel (su campo "music"): sin el campo, sigue la que haya.

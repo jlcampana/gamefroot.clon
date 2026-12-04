@@ -11,6 +11,8 @@ local function fresh()
   music = {
     loop = function(t) table.insert(calls, "loop " .. t) end,
     play = function(t) table.insert(calls, "play " .. t) end,
+    play_ex = function(t, _vol, _pitch, _pan, looping) table.insert(calls, (looping and "loop " or "play ") .. t) end,
+    mutate = function(vol) table.insert(calls, "volume " .. vol) end,
     stop = function() table.insert(calls, "stop") end,
   }
 end

@@ -11,7 +11,7 @@ Un editor web para hacer juegos 2D sin programar, inspirado en GameFroot, que ex
 - **Servidor local en Rust** (`server/`, axum): sirve el editor, lee y guarda los proyectos y los prueba o exporta. No es una app de escritorio (Tauri descartado).
 - **Editor web** (`editor/`) sin paso de compilación: HTML, CSS y JS (módulos ES) servidos tal cual.
 - **Un proyecto es un juego del kit** de usagi-core (`games/<proyecto>/`): los niveles, personajes y catálogos van en el mismo formato JSON que leen `core/kit` y las herramientas de Python. Por eso no hay "compilador": el juego es la plantilla más los datos.
-- **Independiente de usagi-core:** `core/`, `tools/`, `scripts/`, `fonts/`, `tests/lua/` y `docs/tecnica/` se copiaron aquí (desde el commit `8c0d7b7` de usagi-core). Los cambios se hacen en este repo.
+- **Independiente de usagi-core:** `core/`, `tools/`, `scripts/`, `fonts/`, `tests/lua/` y `docs/tecnica/` se copiaron aquí (desde el commit `8c0d7b7` de usagi-core), más sus PR #89 (arreglos del kit) y #90 (menú de pausa propio), y sus reglas en `docs/tecnica/reglas.md`. usagi-core está archivado en GitHub (solo lectura; allí siguen Kiko, el matamarcianos y `game_poc`). Los cambios se hacen en este repo.
 - **Plantillas de proyecto** (generadas con el `new-game.py` de usagi-core, 640×360, dibujos, sonidos y música propios CC0; `main.lua` es el de plataformas, que lee `probar.json`):
   - `plantillas/plataformas/`: vista lateral, el explorador y dos enemigos (la de por defecto).
   - `plantillas/arriba/`: aventura vista desde arriba.
