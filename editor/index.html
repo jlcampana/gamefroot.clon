@@ -8,19 +8,15 @@
 <link rel="icon" href="favicon.svg">
 </head>
 <body>
-<header>
+<header id="topbar">
   <strong class="logo">mapach<span>.dev.games</span></strong>
   <select id="project" title="Proyecto"></select>
   <button id="new-project" title="Crear un proyecto nuevo">＋</button>
-  <select id="level" title="Nivel"></select>
-  <button id="new-level" title="Crear un nivel nuevo">＋</button>
   <span class="sep"></span>
   <button id="resources" title="Dibujos, música y sonidos del juego">🖼<span class="lbl"> Recursos</span></button>
   <button id="characters" title="El jugador y los enemigos: cómo son y qué hacen">🧍<span class="lbl"> Personajes</span></button>
   <button id="game-settings" title="Título, música del título, vidas...">⚙<span class="lbl"> Juego</span></button>
-  <span class="sep"></span>
-  <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
-  <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
+  <span id="status"></span>
   <button id="save" title="Guardar (Ctrl+S)">Guardar</button>
   <button id="play" class="primary" title="Guardar y jugar este nivel">▶ Probar</button>
   <select id="play-mode" title="Dónde se juega">
@@ -29,57 +25,120 @@
   </select>
   <button id="export" title="Hacer el juego para otros ordenadores o la consola">⤓<span class="lbl"> Exportar</span></button>
   <button id="backup" title="Copia de seguridad en GitHub">☁</button>
-  <span id="status"></span>
 </header>
+<nav id="subbar">
+  <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
+  <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
+  <span class="vsep"></span>
+  <span class="sub-label">Nivel:</span>
+  <button id="level-prev" class="round" title="Nivel anterior">‹</button>
+  <select id="level" title="Nivel"></select>
+  <button id="level-next" class="round" title="Nivel siguiente">›</button>
+  <button id="new-level" class="round" title="Crear un nivel nuevo">＋</button>
+</nav>
 
 <main>
-  <aside id="palette">
-    <section>
-      <h2>Herramientas</h2>
-      <div class="tools">
-        <button data-tool="paint" class="active" title="Poner (B)">✎ Poner</button>
-        <button data-tool="erase" title="Borrar (E; también clic derecho)">⌫ Borrar</button>
-        <button data-tool="move" title="Mover objetos y decorados (V)">✥ Mover</button>
-        <button data-tool="rect" title="Rectángulo: rellena (o borra, con clic derecho) un trozo de baldosas (R)">▭</button>
-      </div>
-    </section>
-    <div id="palette-items"></div>
+  <aside id="sidebar">
+    <nav class="side-tabs">
+      <button type="button" data-side="pieces" class="active t-blue">Piezas</button>
+      <button type="button" data-side="chars" class="t-pink">Personajes</button>
+      <button type="button" data-side="levels" class="t-green">Niveles</button>
+      <button type="button" id="side-hide" class="flat" title="Esconder el panel">‹</button>
+    </nav>
+    <div class="side-pane" data-pane="pieces">
+      <input id="palette-filter" type="search" placeholder="🔍 Buscar piezas">
+      <div id="palette-items"></div>
+    </div>
+    <div class="side-pane" data-pane="chars" hidden>
+      <button type="button" id="char-new" class="link">＋ Nuevo personaje</button>
+      <p class="small">Cada personaje tiene un comportamiento (lo que hace: andar, saltar, perseguir…).
+        «Editar» cambia cómo es y qué hace en todo el juego.</p>
+      <div id="char-list"></div>
+    </div>
+    <div class="side-pane" data-pane="levels" hidden>
+      <div id="level-list"></div>
+      <button type="button" id="new-level-2" class="link">＋ Nivel nuevo</button>
+      <details id="log-box"><summary>Salida del juego</summary><pre id="log"></pre></details>
+    </div>
   </aside>
 
   <div id="stage">
     <canvas id="canvas"></canvas>
-    <div id="hint">Rueda: zoom · Espacio o botón central + arrastrar: desplazar · Clic derecho: borrar</div>
-  </div>
+    <button type="button" id="side-show" class="float" title="Enseñar el panel de piezas" hidden>›</button>
 
-  <aside id="props">
-    <h2>Nivel</h2>
-    <label>Nombre <input id="lv-name" type="text"></label>
-    <div class="row">
-      <label>Ancho <input id="lv-width" type="number" min="10" max="1000"></label>
-      <label>Alto <input id="lv-height" type="number" min="6" max="200"></label>
+    <div id="toolbox" class="float">
+      <button data-tool="move" title="Seleccionar y mover (V). Supr borra lo seleccionado">➤</button>
+      <button data-tool="paint" class="active" title="Poner (B)">✎</button>
+      <button data-tool="rect" title="Rectángulo: rellena (o borra, con clic derecho) un trozo de baldosas (R)">▭</button>
+      <button data-tool="erase" title="Borrar (E; también clic derecho)">⌫</button>
+      <button data-tool="pan" title="Mano: desplazar el nivel (H; también Espacio)">✋</button>
+      <span class="hsep"></span>
+      <button id="bg-btn" title="Color de fondo del nivel"><span id="bg-swatch"></span></button>
+      <div id="bg-pop" class="float pop" hidden></div>
     </div>
-    <label>Fondo <select id="lv-background"></select></label>
-    <label>Después <select id="lv-next"></select></label>
-    <label>Música <select id="lv-music"></select></label>
-    <label class="check"><input type="checkbox" id="lv-show-title"> Mostrar el nombre al empezar</label>
-    <p class="small" id="lv-info"></p>
-    <h2>Decorados</h2>
-    <label>Se ponen <select id="lv-place"></select></label>
-    <div id="layer-props" hidden>
-      <label>Nombre de la capa <input id="layer-name" type="text"></label>
-      <label>Lejanía <span class="small" id="layer-factor-out"></span>
-        <input id="layer-factor" type="range" min="0" max="1" step="0.05"
-               title="0 = quieta (el cielo); 1 = se mueve con el nivel; en medio, más lejos cuanto más pequeño"></label>
-      <label>Repetir cada (px, 0 = no) <input id="layer-repeat" type="number" min="0" max="10000" step="16"></label>
-      <button type="button" id="layer-del">🗑 Borrar esta capa</button>
+
+    <div id="navbox" class="float">
+      <canvas id="minimap" title="Haz clic para ir a esa parte del nivel"></canvas>
+      <div class="zoom">
+        <button type="button" id="zoom-out" class="flat" title="Alejar">−</button>
+        <span id="zoom-val">100%</span>
+        <button type="button" id="zoom-in" class="flat" title="Acercar">＋</button>
+      </div>
     </div>
-    <p><button type="button" id="layer-add">＋ Capa de fondo (parallax)</button></p>
-    <div id="scroll-props" hidden></div>
-    <div id="logic-props"></div>
-    <h2>Salida del juego</h2>
-    <pre id="log"></pre>
-  </aside>
+
+    <aside id="inspector" class="float">
+      <section id="scene-box">
+        <div class="ins-head">
+          <b>Escena</b>
+          <button type="button" id="grid-toggle" class="flat" title="Ver la rejilla (G)">#</button>
+          <button type="button" id="layer-add" class="flat" title="Capa de fondo nueva (parallax)">⧉＋</button>
+          <button type="button" id="ins-fold" class="flat" title="Plegar">▾</button>
+        </div>
+        <div class="ins-body">
+          <label class="place">Los decorados van <select id="lv-place"></select></label>
+          <div id="scene-list"></div>
+          <div id="lv-info" class="small"></div>
+        </div>
+      </section>
+      <section id="props-box">
+        <div class="ins-head"><b>Propiedades</b></div>
+        <div class="ins-body">
+          <div id="sel-props"></div>
+          <div id="layer-props" hidden>
+            <label>Nombre de la capa <input id="layer-name" type="text"></label>
+            <label>Lejanía <span class="small" id="layer-factor-out"></span>
+              <input id="layer-factor" type="range" min="0" max="1" step="0.05"
+                     title="0 = quieta (el cielo); 1 = se mueve con el nivel; en medio, más lejos cuanto más pequeño"></label>
+            <label>Repetir cada (px, 0 = no) <input id="layer-repeat" type="number" min="0" max="10000" step="16"></label>
+            <button type="button" id="layer-del">🗑 Borrar esta capa</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <div id="hint">Rueda: zoom · Espacio o ✋: desplazar · Clic derecho: borrar · Supr: borrar lo seleccionado</div>
+  </div>
 </main>
+
+<!-- Las propiedades del nivel: app.js las mete en la pestaña Niveles, bajo el nivel abierto. -->
+<div id="level-card" hidden>
+  <label>Nombre <input id="lv-name" type="text"></label>
+  <div class="row">
+    <label>Ancho <input id="lv-width" type="number" min="10" max="1000"></label>
+    <label>Alto <input id="lv-height" type="number" min="6" max="200"></label>
+  </div>
+  <label>Color de fondo</label>
+  <div id="lv-bg" class="swatches"></div>
+  <label>Después <select id="lv-next"></select></label>
+  <label>Música <select id="lv-music"></select></label>
+  <label class="check"><input type="checkbox" id="lv-show-title"> Mostrar el nombre al empezar</label>
+  <div id="scroll-props" hidden></div>
+  <div id="logic-props"></div>
+  <div class="level-actions">
+    <button type="button" id="level-dup" class="link">⧉ Duplicar nivel</button>
+    <button type="button" id="level-del" class="link danger">🗑 Borrar nivel</button>
+  </div>
+</div>
 
 <dialog id="dialog">
   <form method="dialog">

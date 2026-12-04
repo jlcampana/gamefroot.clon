@@ -6,9 +6,9 @@
 //   objects [{type, x, y, ...}]    x = centro, y = pies, en píxeles del mundo
 // Ver docs/tecnica/niveles.md.
 
-import { $, COLORS, api, ask, colorOf, nameError, status } from "./comun.js";
+import { $, COLORS, api, ask, colorOf, el, nameError, status } from "./comun.js";
 import { initRecursos } from "./recursos.js";
-import { initPersonajes } from "./personajes.js";
+import { initPersonajes, openCharacters } from "./personajes.js";
 import { initJuego } from "./juego.js";
 import * as Logic from "./logica.js";
 
@@ -45,7 +45,7 @@ const S = {
   images: new Map(),   // ruta -> Image
   sheet: null,         // sprites.png del proyecto
   view: { x: -32, y: 0, zoom: 1 },
-  tool: "paint",
+  tool: "paint",   // move (seleccionar) | paint | rect | erase | pan
   brush: null,         // {kind: "tile", id} | {kind: "object", type, character?}
   hover: null,         // {wx, wy} en píxeles del mundo
   drag: null,
@@ -53,8 +53,17 @@ const S = {
   layer: -1,           // dónde van los decorados: -1 = el nivel; 0.. = capa de fondo (parallax)
   decorFront: false,   // en el nivel: delante de los personajes
   slopeTerrain: null,
-  sel: null,           // lo de la lógica seleccionado: {kind: "mech" | "trigger", id}  // terreno de las pendientes (el último elegido)
+  // Lo seleccionado (herramienta ➤): {kind: "object" | "decor", ref} | {kind: "item", ref, layer}
+  // (un decorado de una capa de fondo) | {kind: "layer", i} | {kind: "mech" | "trigger", id} (logica.js).
+  sel: null,
   stamp: Date.now(),   // para no usar dibujos viejos de la caché del navegador
+  grid: localStorage.getItem("grid") !== "0",
+  // Ocultos en el editor (el ojo de la escena; no se guarda): objetos, decorados y capas;
+  // la lógica, por id; las baldosas, todas a la vez.
+  hidden: new WeakSet(),
+  hiddenIds: new Set(),
+  hideTiles: false,
+  folded: new Set(),   // grupos plegados en la lista de la escena
 };
 
 const canvas = $("canvas");
@@ -159,6 +168,7 @@ function objectLabel(o) {
 function hitObject(wx, wy) {
   const objs = S.level.objects;
   for (let i = objs.length - 1; i >= 0; i--) {
+    if (S.hidden.has(objs[i])) continue;
     const b = objectBox(objs[i]);
     if (wx >= b.x && wx < b.x + b.w && wy >= b.y && wy < b.y + b.h) return i;
   }
@@ -173,7 +183,22 @@ function snapshot() {
 }
 
 function restore(json) {
+  // Deshacer crea objetos nuevos: la selección y los ocultos se pasan por su posición en las listas.
+  const lists = () => ({ object: S.level.objects, decor: S.level.decor || [], layer: layers() });
+  const old = lists();
+  const hidden = Object.fromEntries(Object.entries(old).map(([k, l]) => [k, l.flatMap((o, i) => (S.hidden.has(o) ? [i] : []))]));
+  const sel = S.sel;
+  const selAt = sel?.kind === "item" ? [layers().indexOf(sel.layer), sel.layer.items.indexOf(sel.ref)]
+    : sel?.ref ? old[sel.kind].indexOf(sel.ref) : -1;
   setLevel(JSON.parse(json), S.levelName);
+  const now = lists();
+  for (const [k, idx] of Object.entries(hidden)) for (const i of idx) if (now[k][i]) S.hidden.add(now[k][i]);
+  if (sel?.kind === "item") {
+    const layer = layers()[selAt[0]], it = layer?.items?.[selAt[1]];
+    S.sel = it ? { kind: "item", ref: it, layer } : null;
+  } else if (sel?.ref) {
+    S.sel = now[sel.kind][selAt] ? { kind: sel.kind, ref: now[sel.kind][selAt] } : null;
+  }
   markDirty();
 }
 
@@ -199,6 +224,7 @@ function redo() {
 function markDirty() {
   S.dirty = true;
   updateTitle();
+  refreshPanels();
   render();
 }
 
@@ -284,6 +310,7 @@ function hitDecor(wx, wy) {
   const order = [...list.keys()].sort((a, b) => (!!list[b].front - !!list[a].front) || b - a);
   for (const i of order) {
     const d = list[i];
+    if (S.hidden.has(d)) continue;
     const [w, h] = decorSize(d.id);
     if (wx >= d.x && wx < d.x + w && wy >= d.y && wy < d.y + h) return i;
   }
@@ -293,7 +320,7 @@ function hitDecor(wx, wy) {
 /** Elemento de la capa actual bajo el ratón: índice en sus items o -1. */
 function hitLayerItem(wx, wy) {
   const layer = currentLayer();
-  if (!layer) return -1;
+  if (!layer || S.hidden.has(layer)) return -1;
   const vx = wx - S.view.x, vy = wy - S.view.y;
   for (let i = layer.items.length - 1; i >= 0; i--) {
     const it = layer.items[i];
@@ -320,7 +347,10 @@ function placeDecor(wx, wy, free) {
 function eraseAt(wx, wy, objectsToo) {
   if (currentLayer()) {
     const i = hitLayerItem(wx, wy);
-    if (i >= 0) currentLayer().items.splice(i, 1);
+    if (i >= 0) {
+      if (S.sel?.ref === currentLayer().items[i]) S.sel = null;
+      currentLayer().items.splice(i, 1);
+    }
     return;
   }
   if (objectsToo) {
@@ -331,6 +361,7 @@ function eraseAt(wx, wy, objectsToo) {
         status("El inicio del jugador no se borra: muévelo o ponlo en otro sitio.", true);
         return;
       }
+      if (S.sel?.ref === o) S.sel = null;
       S.level.objects.splice(i, 1);
       return;
     }
@@ -342,10 +373,12 @@ function eraseAt(wx, wy, objectsToo) {
     }
     const d = hitDecor(wx, wy);
     if (d >= 0) {
+      if (S.sel?.ref === S.level.decor[d]) S.sel = null;
       S.level.decor.splice(d, 1);
       return;
     }
   }
+  if (S.hideTiles) return;
   const { x, y } = cellAt(wx, wy);
   S.tiles.delete(`${x},${y}`);
 }
@@ -428,14 +461,14 @@ function draw() {
   const x0 = Math.max(0, Math.floor(S.view.x / T)), y0 = Math.max(0, Math.floor(S.view.y / T));
   const x1 = Math.min(S.level.width, Math.ceil((S.view.x + cw / z) / T));
   const y1 = Math.min(S.level.height, Math.ceil((S.view.y + ch / z) / T));
-  for (let y = y0; y < y1; y++) {
+  for (let y = y0; y < y1 && !S.hideTiles; y++) {
     for (let x = x0; x < x1; x++) {
       const t = S.tiles.get(`${x},${y}`);
       if (t) drawTile(t, sx(x * T), sy(y * T), T * z);
     }
   }
 
-  for (const o of S.level.objects) drawObject(o, fg);
+  for (const o of S.level.objects) if (!S.hidden.has(o)) drawObject(o, fg);
   ctx.globalAlpha = fg;
   drawDecor(true);
   ctx.globalAlpha = 1;
@@ -446,7 +479,7 @@ function draw() {
   }
 
   // Rejilla.
-  if (T * z >= 12) {
+  if (S.grid && T * z >= 12) {
     ctx.strokeStyle = "rgba(255,255,255,0.08)";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -469,7 +502,42 @@ function draw() {
     ctx.setLineDash([]);
   }
 
+  drawSelection();
   drawHover();
+  $("zoom-val").textContent = `${Math.round(z * 100)}%`;
+  scheduleMinimap();
+}
+
+/** La caja (en el mundo) de lo seleccionado que no es de la lógica (esa la dibuja logica.js). */
+function selectionBox() {
+  const sel = S.sel;
+  if (sel?.kind === "object" && S.level.objects.includes(sel.ref)) return objectBox(sel.ref);
+  if (sel?.kind === "decor" && (S.level.decor || []).includes(sel.ref)) {
+    const [w, h] = decorSize(sel.ref.id);
+    return { x: sel.ref.x, y: sel.ref.y, w, h };
+  }
+  if (sel?.kind === "item" && sel.layer === currentLayer() && sel.layer.items.includes(sel.ref)) {
+    const [w, h] = decorSize(sel.ref.id);
+    const [x, y] = layerItemPositions(sel.layer, sel.ref)[0] || [0, 0];
+    return { x: x + S.view.x, y: y + S.view.y, w, h };
+  }
+  return null;
+}
+
+/** Marco azul con asas en las esquinas y en medio de los lados. */
+function drawSelection() {
+  const b = selectionBox();
+  if (!b) return;
+  const z = S.view.zoom;
+  const x = sx(b.x), y = sy(b.y), w = b.w * z, h = b.h * z;
+  ctx.strokeStyle = "#3d8bff";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = "#fff";
+  for (const [hx, hy] of [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]) {
+    ctx.fillRect(x + hx * w - 3, y + hy * h - 3, 6, 6);
+    ctx.strokeRect(x + hx * w - 3, y + hy * h - 3, 6, 6);
+  }
 }
 
 function drawTile(t, x, y, size) {
@@ -498,7 +566,7 @@ function drawTile(t, x, y, size) {
 
 function drawDecor(front) {
   for (const d of S.level.decor || []) {
-    if (!!d.front !== front) continue;
+    if (!!d.front !== front || S.hidden.has(d)) continue;
     const img = decorImage(d.id);
     if (ready(img)) {
       ctx.drawImage(img, sx(d.x), sy(d.y), img.naturalWidth * S.view.zoom, img.naturalHeight * S.view.zoom);
@@ -515,6 +583,7 @@ function drawLayers() {
   ctx.rect(sx(0), sy(0), S.level.width * ts() * z, S.level.height * ts() * z);
   ctx.clip();
   layers().forEach((layer, li) => {
+    if (S.hidden.has(layer)) return;
     ctx.globalAlpha = S.layer < 0 || li === S.layer ? 1 : 0.35;
     for (const it of layer.items || []) {
       const img = decorImage(it.id);
@@ -662,7 +731,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   if (!S.level) return;
   canvas.setPointerCapture(ev.pointerId);
   const w = worldAt(ev);
-  if (ev.button === 1 || (ev.button === 0 && S.space)) {
+  if (ev.button === 1 || (ev.button === 0 && (S.space || S.tool === "pan"))) {
     S.drag = { pan: true, cx: ev.clientX, cy: ev.clientY, vx: S.view.x, vy: S.view.y };
     return;
   }
@@ -671,7 +740,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   const tileBrush = S.brush?.kind === "tile" || S.brush?.kind === "slope";
   if (ev.button === 0 && S.tool === "rect") {
     const c = cellAt(w.wx, w.wy);
-    if (layer || S.brush?.kind !== "tile") { status("El rectángulo rellena con baldosas: elige una en la paleta (y «el nivel» en Decorados).", true); return; }
+    if (layer || S.brush?.kind !== "tile") { status("El rectángulo rellena con baldosas: elige una en Piezas (y en «Los decorados van», a la derecha, el nivel).", true); return; }
     S.drag = { rect: { x0: c.x, y0: c.y }, before };
   } else if (ev.button === 2 && S.tool === "rect" && !layer) {
     const c = cellAt(w.wx, w.wy);
@@ -684,24 +753,28 @@ canvas.addEventListener("pointerdown", (ev) => {
     Logic.select(sel);
     S.drag = { logicMove: sel, last: cellAt(w.wx, w.wy), before };
   } else if (ev.button === 0 && S.tool === "move") {
-    if (!layer) Logic.select(null);
+    // Seleccionar (y arrastrar para mover); en el vacío, no queda nada seleccionado.
     if (layer) {
       const i = hitLayerItem(w.wx, w.wy);
-      if (i < 0) return;
+      if (i < 0) { select(null); return; }
       const it = layer.items[i];
+      select({ kind: "item", ref: it, layer });
       S.drag = { moveItem: it, ox: it.x - w.wx, oy: it.y - w.wy, before };
     } else {
       const i = hitObject(w.wx, w.wy);
-      if (i >= 0) S.drag = { move: S.level.objects[i], before };
-      else {
+      if (i >= 0) {
+        select({ kind: "object", ref: S.level.objects[i] });
+        S.drag = { move: S.level.objects[i], before };
+      } else {
         const d = hitDecor(w.wx, w.wy);
-        if (d < 0) return;
+        if (d < 0) { select(null); return; }
         const it = S.level.decor[d];
+        select({ kind: "decor", ref: it });
         S.drag = { moveItem: it, ox: it.x - w.wx, oy: it.y - w.wy, before };
       }
     }
   } else if (ev.button === 0 && S.tool === "paint" && (S.brush?.kind === "mech" || S.brush?.kind === "zone")) {
-    if (layer) { status("La lógica va en el nivel: elige «en el nivel» en Decorados (a la derecha).", true); return; }
+    if (layer) { status("La lógica va en el nivel: en «Los decorados van» (a la derecha), elige el nivel.", true); return; }
     const c = cellAt(w.wx, w.wy);
     S.drag = { logic: true, brush: S.brush, a: c, b: c, before };
   } else if (ev.button === 0 && S.tool === "paint") {
@@ -709,9 +782,10 @@ canvas.addEventListener("pointerdown", (ev) => {
       placeDecor(w.wx, w.wy, ev.shiftKey);
       S.drag = { before };
     } else if (layer) {
-      status("Estás poniendo cosas en una capa de fondo: ahí solo van decorados. Elige «el nivel» en Decorados (a la derecha).", true);
+      status("Estás poniendo cosas en una capa de fondo: ahí solo van decorados. En «Los decorados van» (a la derecha), elige el nivel.", true);
       return;
     } else if (tileBrush) {
+      if (S.hideTiles) { status("Las baldosas están ocultas (el ojo de «Baldosas», a la derecha).", true); return; }
       S.drag = { paint: true, before };
       const { x, y } = cellAt(w.wx, w.wy);
       paintTile(x, y);
@@ -787,15 +861,33 @@ canvas.addEventListener("wheel", (ev) => {
     render();
     return;
   }
-  const w = worldAt(ev);
+  const r = canvas.getBoundingClientRect();
+  zoomStep(ev.deltaY < 0 ? 1 : -1, ev.clientX - r.left, ev.clientY - r.top);
+}, { passive: false });
+
+/** Un paso de zoom, dejando quieto lo que hay en (px, py) (en el lienzo; por defecto, el centro). */
+function zoomStep(dir, px, py) {
+  if (!S.level) return;
+  const r = canvas.getBoundingClientRect();
+  px ??= r.width / 2; py ??= r.height / 2;
   const i = ZOOMS.indexOf(S.view.zoom);
-  const next = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + (ev.deltaY < 0 ? 1 : -1)))];
-  // Que lo que hay bajo el ratón se quede donde está.
-  S.view.x = w.wx - (w.wx - S.view.x) * S.view.zoom / next;
-  S.view.y = w.wy - (w.wy - S.view.y) * S.view.zoom / next;
+  const next = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + dir))];
+  const wx = px / S.view.zoom + S.view.x, wy = py / S.view.zoom + S.view.y;
+  S.view.x = wx - px / next;
+  S.view.y = wy - py / next;
   S.view.zoom = next;
   render();
-}, { passive: false });
+}
+$("zoom-in").addEventListener("click", () => zoomStep(1));
+$("zoom-out").addEventListener("click", () => zoomStep(-1));
+
+/** Centra la vista en una caja del mundo (en px). */
+function centerOn(b) {
+  const r = canvas.getBoundingClientRect();
+  S.view.x = b.x + b.w / 2 - r.width / 2 / S.view.zoom;
+  S.view.y = b.y + b.h / 2 - r.height / 2 / S.view.zoom;
+  render();
+}
 
 document.addEventListener("keydown", (ev) => {
   if (ev.target.closest("input, select, textarea, dialog")) return;
@@ -809,6 +901,10 @@ document.addEventListener("keydown", (ev) => {
   if (k === "e") setTool("erase");
   if (k === "v") setTool("move");
   if (k === "r") setTool("rect");
+  if (k === "h") setTool("pan");
+  if (k === "g") toggleGrid();
+  if (k === "delete" || k === "backspace") { ev.preventDefault(); deleteSelection(); }
+  if (k === "escape") select(null);
   const step = 64 / S.view.zoom;
   if (k === "arrowleft") S.view.x -= step;
   if (k === "arrowright") S.view.x += step;
@@ -823,8 +919,18 @@ document.addEventListener("keyup", (ev) => {
 function setTool(tool) {
   S.tool = tool;
   for (const b of document.querySelectorAll("[data-tool]")) b.classList.toggle("active", b.dataset.tool === tool);
+  canvas.className = `tool-${tool}`;
   render();
 }
+
+function toggleGrid() {
+  S.grid = !S.grid;
+  localStorage.setItem("grid", S.grid ? "1" : "0");
+  $("grid-toggle").classList.toggle("on", S.grid);
+  render();
+}
+$("grid-toggle").addEventListener("click", toggleGrid);
+$("grid-toggle").classList.toggle("on", S.grid);
 for (const b of document.querySelectorAll("[data-tool]")) b.addEventListener("click", () => setTool(b.dataset.tool));
 
 // --- Paleta ---------------------------------------------------------------
@@ -877,6 +983,8 @@ function buildPalette() {
   const repaint = [];
   const section = (title, items) => {
     if (!items.length) return;
+    const wrap = document.createElement("div");
+    wrap.className = "pal-sec";
     const h = document.createElement("h2");
     h.textContent = title;
     const grid = document.createElement("div");
@@ -897,7 +1005,8 @@ function buildPalette() {
       });
       grid.append(btn);
     }
-    root.append(h, grid);
+    wrap.append(h, grid);
+    root.append(wrap);
   };
 
   for (const [sec, title] of tileSections()) {
@@ -975,7 +1084,24 @@ function buildPalette() {
 
   const first = root.querySelector(".item");
   if (first && !S.brush) first.click();
+  filterPalette();
+  renderChars();
 }
+
+/** Buscar en las piezas: solo las que tienen ese texto en el nombre. */
+function filterPalette() {
+  const q = $("palette-filter").value.trim().toLowerCase();
+  for (const sec of document.querySelectorAll("#palette-items .pal-sec")) {
+    let any = false;
+    for (const b of sec.querySelectorAll(".item")) {
+      const show = !q || b.title.toLowerCase().includes(q) || sec.querySelector("h2").textContent.toLowerCase().includes(q);
+      b.hidden = !show;
+      any ||= show;
+    }
+    sec.hidden = !any;
+  }
+}
+$("palette-filter").addEventListener("input", filterPalette);
 
 // --- Propiedades del nivel ------------------------------------------------
 
@@ -984,9 +1110,7 @@ function fillProps() {
   $("lv-name").value = lv.name || "";
   $("lv-width").value = lv.width;
   $("lv-height").value = lv.height;
-  const bg = $("lv-background");
-  bg.innerHTML = Object.keys(COLORS).map((c) => `<option value="${c}">${c.toLowerCase().replace("_", " ")}</option>`).join("");
-  bg.value = lv.background || "BLUE";
+  paintBackground();
   const next = $("lv-next");
   next.innerHTML = '<option value="">(fin: pantalla de resultado)</option>' +
     S.project.levels.filter((l) => l !== S.levelName).map((l) => `<option value="${l}">nivel: ${l}</option>`).join("") +
@@ -999,6 +1123,7 @@ function fillProps() {
   $("lv-show-title").checked = !!lv.show_title;
   fillLayers();
   fillScroll();
+  renderLevels();
   Logic.renderProps();
 }
 
@@ -1104,7 +1229,6 @@ function fillLayers() {
     layers().map((l, i) => `<option value="${i}">fondo: ${l.name || `capa ${i + 1}`}</option>`).join("");
   sel.value = S.layer >= 0 ? String(S.layer) : S.decorFront ? "front" : "back";
   const layer = currentLayer();
-  $("layer-props").hidden = !layer;
   if (layer) {
     $("layer-name").value = layer.name || "";
     $("layer-factor").value = layer.factor ?? 0.5;
@@ -1119,8 +1243,7 @@ function changeProp(fn) {
   if (before !== snapshot()) pushUndo(before);
 }
 
-$("lv-name").addEventListener("change", (ev) => changeProp(() => { S.level.name = ev.target.value.trim(); }));
-$("lv-background").addEventListener("change", (ev) => changeProp(() => { S.level.background = ev.target.value; }));
+$("lv-name").addEventListener("change", (ev) => { changeProp(() => { S.level.name = ev.target.value.trim(); }); renderLevels(); });
 $("lv-next").addEventListener("change", (ev) => changeProp(() => {
   if (ev.target.value) S.level.next = ev.target.value; else delete S.level.next;
 }));
@@ -1134,19 +1257,22 @@ $("lv-place").addEventListener("change", (ev) => {
   const v = ev.target.value;
   S.layer = v === "back" || v === "front" ? -1 : Number(v);
   if (S.layer < 0) S.decorFront = v === "front";
+  S.sel = S.layer >= 0 ? { kind: "layer", i: S.layer } : null;
   fillLayers();
+  refreshPanels();
   render();
 });
 $("layer-add").addEventListener("click", () => changeProp(() => {
   layers().push({ name: `Fondo ${layers().length + 1}`, factor: 0.5, repeat: 0, items: [] });
   S.layer = layers().length - 1;
+  S.sel = { kind: "layer", i: S.layer };
   fillLayers();
   status("Capa de fondo nueva: pon decorados en ella (cuanto más pequeño el factor, más lejos parece).");
 }));
 $("layer-del").addEventListener("click", () => {
   const layer = currentLayer();
   if (!layer || !confirm(`¿Borrar la capa «${layer.name}» y lo que tiene?`)) return;
-  changeProp(() => { layers().splice(S.layer, 1); S.layer = -1; fillLayers(); });
+  changeProp(() => { layers().splice(S.layer, 1); S.layer = -1; S.sel = null; fillLayers(); });
 });
 $("layer-name").addEventListener("change", (ev) => changeProp(() => { currentLayer().name = ev.target.value.trim() || "Fondo"; fillLayers(); }));
 $("layer-factor").addEventListener("input", (ev) => { $("layer-factor-out").textContent = `×${ev.target.value}`; });
@@ -1177,7 +1303,7 @@ function resizeLevel(key, n) {
 
 function setLevel(level, name) {
   S.level = level;
-  if (name !== S.levelName) { S.layer = -1; S.sel = null; }
+  if (name !== S.levelName) { S.layer = -1; S.sel = null; S.hiddenIds.clear(); S.hideTiles = false; }
   S.levelName = name;
   S.level.objects ||= [];
   S.tiles = new Map(level.tiles.map((t) => [`${t.x},${t.y}`, t]));
@@ -1192,8 +1318,7 @@ async function openProject(name) {
   S.sheet = loadImage(fileUrl("src/sprites.png"));
   S.brush = null;
   localStorage.setItem("project", name);
-  const sel = $("level");
-  sel.innerHTML = S.project.levels.map((l) => `<option>${l}</option>`).join("");
+  fillLevelSelect();
   const last = localStorage.getItem(`level:${name}`);
   await openLevel(S.project.levels.includes(last) ? last : S.project.levels[0]);
   buildPalette();
@@ -1227,7 +1352,8 @@ async function openLevel(name) {
   const r = canvas.getBoundingClientRect();
   const H = level.height * level.tile_size;
   S.view.zoom = [...ZOOMS].reverse().find((z) => H * z <= r.height - 24) || ZOOMS[0];
-  S.view.x = -16 / S.view.zoom;
+  // (A la izquierda, sitio para la barra de herramientas que flota encima.)
+  S.view.x = -64 / S.view.zoom;
   S.view.y = H - (r.height - 16) / S.view.zoom;
   buildPalette();
   render();
@@ -1271,10 +1397,7 @@ $("project").addEventListener("change", async (ev) => {
   if (!confirmDiscard()) { ev.target.value = S.project.name; return; }
   await openProject(ev.target.value).catch((e) => status(e.message, true));
 });
-$("level").addEventListener("change", async (ev) => {
-  if (!confirmDiscard()) { ev.target.value = S.levelName; return; }
-  await openLevel(ev.target.value).catch((e) => status(e.message, true));
-});
+$("level").addEventListener("change", (ev) => switchLevel(ev.target.value));
 $("undo").addEventListener("click", undo);
 $("redo").addEventListener("click", redo);
 $("save").addEventListener("click", save);
@@ -1341,13 +1464,14 @@ async function newLevel() {
   try {
     await api("PUT", `/api/projects/${S.project.name}/levels/${v[0]}`, blankLevel(v[1] || v[0], v[2]));
     S.project.levels.push(v[0]);
-    $("level").innerHTML = S.project.levels.map((l) => `<option>${l}</option>`).join("");
+    fillLevelSelect();
     await openLevel(v[0]);
   } catch (e) { status(e.message, true); }
 }
 
 $("new-project").addEventListener("click", newProject);
 $("new-level").addEventListener("click", newLevel);
+$("new-level-2").addEventListener("click", newLevel);
 
 // --- Probar ---------------------------------------------------------------
 
@@ -1488,6 +1612,434 @@ $("bk-now").addEventListener("click", async () => {
   $("bk-now").disabled = false;
 });
 
+// --- Selección y panel de la derecha (Escena y Propiedades) -------------
+
+function select(sel) {
+  S.sel = sel;
+  if (sel?.kind === "item" && sel.layer !== currentLayer()) S.layer = layers().indexOf(sel.layer);
+  refreshPanels();
+  render();
+}
+
+function refreshPanels() {
+  if (!S.level) return;
+  renderScene();
+  renderSelection();
+}
+
+/** Quita lo seleccionado (tecla Supr o el botón de las propiedades). */
+function deleteSelection() {
+  const sel = S.sel;
+  if (!sel || sel.kind === "layer") return;
+  if (sel.kind === "mech" || sel.kind === "trigger") { changeProp(() => Logic.remove(sel)); return; }
+  if (sel.kind === "object" && sel.ref.type === "player" && (sel.ref.slot || 1) === 1) {
+    status("El inicio del jugador no se borra: muévelo o ponlo en otro sitio.", true);
+    return;
+  }
+  S.sel = null;
+  changeProp(() => {
+    if (sel.kind === "object") S.level.objects = S.level.objects.filter((o) => o !== sel.ref);
+    if (sel.kind === "decor") S.level.decor = S.level.decor.filter((d) => d !== sel.ref);
+    if (sel.kind === "item") sel.layer.items = sel.layer.items.filter((d) => d !== sel.ref);
+  });
+  refreshPanels();
+}
+
+/** Copia de lo seleccionado, una casilla a la derecha. */
+function duplicateSelection() {
+  const sel = S.sel;
+  if (!sel?.ref || (sel.kind === "object" && sel.ref.type === "player")) return;
+  const copy = { ...structuredClone(sel.ref), x: sel.ref.x + ts() };
+  changeProp(() => {
+    if (sel.kind === "object") S.level.objects.push(copy);
+    if (sel.kind === "decor") S.level.decor.push(copy);
+    if (sel.kind === "item") sel.layer.items.push(copy);
+  });
+  select({ ...sel, ref: copy });
+}
+
+function selectFromList(sel, box) {
+  setTool("move");
+  if (sel.kind === "mech" || sel.kind === "trigger") Logic.select(sel);
+  else select(sel);
+  if (box) centerIfOut(box);
+}
+
+/** Centra la vista en la caja (px del mundo) si no se ve. */
+function centerIfOut(b) {
+  const r = canvas.getBoundingClientRect(), z = S.view.zoom;
+  const inView = sx(b.x) >= 0 && sy(b.y) >= 0 && sx(b.x + b.w) <= r.width && sy(b.y + b.h) <= r.height;
+  if (!inView) centerOn(b);
+}
+
+function eyeButton(isHidden, onToggle) {
+  return el("button", {
+    type: "button", class: `eye${isHidden ? " off" : ""}`, title: isHidden ? "Enseñar" : "Ocultar (solo en el editor)",
+    onclick: (ev) => { ev.stopPropagation(); onToggle(); refreshPanels(); render(); },
+  }, isHidden ? "◌" : "👁");
+}
+
+/** Lista de todo lo que hay en el nivel, por grupos, con un ojo para ocultar cada cosa. */
+function renderScene() {
+  const root = $("scene-list");
+  const groups = [];
+  const toggleRef = (o) => (S.hidden.has(o) ? S.hidden.delete(o) : S.hidden.add(o));
+  const row = (label, { on, hidden, toggle, pick, title }) => el("div", {
+    class: `sc-row${on ? " on" : ""}${hidden ? " off" : ""}`, title: title || label, onclick: pick,
+  }, toggle ? eyeButton(hidden, toggle) : el("span", { class: "eye" }, "·"), el("span", {}, label));
+  const group = (key, title, rows, groupEye) => {
+    if (!rows.length && !groupEye) return;
+    const folded = S.folded.has(key);
+    const head = el("div", {
+      class: "sc-ghead", onclick: () => { folded ? S.folded.delete(key) : S.folded.add(key); renderScene(); },
+    }, el("span", {}, folded ? "▸" : "▾"), groupEye || null, el("span", {}, title), el("span", { class: "n" }, String(rows.length)));
+    groups.push(el("div", { class: "sc-group" }, head, folded ? null : rows));
+  };
+  const refRows = (list, kind, label, boxOf) => list.map((o) => row(label(o), {
+    on: S.sel?.ref === o, hidden: S.hidden.has(o), toggle: () => toggleRef(o),
+    pick: () => selectFromList(kind === "item" ? { kind, ref: o, layer: currentLayer() } : { kind, ref: o }, boxOf?.(o)),
+  }));
+  const groupEyeFor = (list) => list.length ? eyeButton(list.every((o) => S.hidden.has(o)), () => {
+    const hide = !list.every((o) => S.hidden.has(o));
+    for (const o of list) hide ? S.hidden.add(o) : S.hidden.delete(o);
+  }) : null;
+  const decorLabel = (d) => elements().decor?.[d.id]?.label || d.id;
+  const decorBox = (d) => { const [w, h] = decorSize(d.id); return { x: d.x, y: d.y, w, h }; };
+
+  group("layers", "Fondos (parallax)", layers().map((l, i) => row(l.name || `capa ${i + 1}`, {
+    on: S.sel?.kind === "layer" && S.layer === i, hidden: S.hidden.has(l), toggle: () => toggleRef(l),
+    pick: () => { S.layer = i; fillLayers(); select({ kind: "layer", i }); },
+  })), null);
+  const layer = currentLayer();
+  if (layer) group("items", `En «${layer.name || "la capa"}»`, refRows(layer.items || [], "item", decorLabel), groupEyeFor(layer.items || []));
+  const decor = S.level.decor || [];
+  const back = decor.filter((d) => !d.front), front = decor.filter((d) => d.front);
+  group("back", "Decorados detrás", refRows(back, "decor", decorLabel, decorBox), groupEyeFor(back));
+  group("tiles", "Baldosas", [row(`${S.tiles.size} baldosas`, {
+    hidden: S.hideTiles, toggle: () => { S.hideTiles = !S.hideTiles; }, pick: () => {},
+  })], null);
+  const objs = S.level.objects;
+  const objLabel = (o) => (o.type === "player" ? `${(o.slot || 1) > 1 ? `Jugador ${o.slot}` : "Inicio"} · ${objectLabel(o)}` : objectLabel(o));
+  group("objects", "Personajes y objetos", refRows(objs, "object", objLabel, objectBox), groupEyeFor(objs));
+  group("front", "Decorados delante", refRows(front, "decor", decorLabel, decorBox), groupEyeFor(front));
+  const T = ts();
+  group("logic", "Lógica", Logic.sceneItems().map((it) => row(it.label, {
+    on: S.sel?.id === it.sel.id, hidden: S.hiddenIds.has(it.sel.id),
+    toggle: () => (S.hiddenIds.has(it.sel.id) ? S.hiddenIds.delete(it.sel.id) : S.hiddenIds.add(it.sel.id)),
+    pick: () => {
+      const b = Logic.boxOf(it.sel);
+      selectFromList(it.sel, b && { x: b.x * T, y: b.y * T, w: b.w * T, h: b.h * T });
+    },
+  })), null);
+  root.replaceChildren(...groups);
+}
+
+/** Icono (40×40) de un objeto del nivel o de un personaje. */
+function objectIcon(o) {
+  const c = objectCharacter(o);
+  return paletteIcon((g) => {
+    const f = spriteFrame(c);
+    if (f) { const r = opaqueBox(S.sheet, f.sx, f.sy, f.cell); fit(g, S.sheet, r.x, r.y, r.w, r.h); return; }
+    const e = elements().objects?.[o.type];
+    const img = e?.decor && assetImage(elements().decor?.[e.decor]?.image);
+    if (ready(img)) fit(g, img);
+    else { g.fillStyle = colorOf(c?.color || e?.color, "YELLOW"); g.fillRect(8, 8, 24, 24); }
+  }).canvas;
+}
+
+const behaviorLabel = (c) => (S.project.behaviors?.[c?.behavior]?.label || c?.behavior || "").split(" (")[0];
+
+/** Qué hace un objeto del catálogo (moneda, meta...), en palabras. */
+function objectDoes(e) {
+  if (!e) return "";
+  if (e.pickup?.startsWith("ability:")) return "Se recoge y da una habilidad nueva.";
+  if (e.pickup) return `Se recoge (${e.pickup}).`;
+  if (e.rest) return "Para descansar y guardar la partida.";
+  if (e.unique) return "Solo hay uno por nivel.";
+  return "";
+}
+
+function numberInput(value, onchange, step = 1) {
+  const i = el("input", { type: "number", step, value: Math.round(value) });
+  i.addEventListener("change", () => onchange(Math.round(Number(i.value) || 0)));
+  return i;
+}
+
+/** Propiedades de lo seleccionado; sin nada, una ayuda. */
+function renderSelection() {
+  const box = $("sel-props");
+  const sel = S.sel;
+  const showLayer = sel?.kind === "layer" && !!currentLayer();
+  $("layer-props").hidden = !showLayer;
+  let parts;
+  if (sel?.kind === "mech" || sel?.kind === "trigger") parts = Logic.selectionProps();
+  else if (sel?.kind === "object" && S.level.objects.includes(sel.ref)) parts = objectProps(sel.ref);
+  else if (sel?.kind === "decor" && (S.level.decor || []).includes(sel.ref)) parts = decorProps(sel.ref, false);
+  else if (sel?.kind === "item" && sel.layer.items?.includes(sel.ref)) parts = decorProps(sel.ref, true);
+  else if (showLayer) parts = [el("div", { class: "sel-head" }, el("b", {}, "Capa de fondo"))];
+  else parts = [el("p", { class: "small" }, "Nada seleccionado. Con ➤ (V) haz clic en algo del nivel, o en la lista de arriba, para ver y cambiar sus propiedades. Las del nivel están en la pestaña Niveles (a la izquierda).")];
+  box.replaceChildren(...parts);
+}
+
+function objectProps(o) {
+  const isPlayer = o.type === "player";
+  const c = objectCharacter(o);
+  const e = elements().objects?.[o.type];
+  const charId = isPlayer ? o.character : o.type;
+  const kind = isPlayer ? `Jugador ${o.slot || 1} (dónde empieza)` : c ? "Enemigo" : "Objeto";
+  const out = [el("div", { class: "sel-head" }, objectIcon(o), el("div", {}, el("b", {}, objectLabel(o)), el("div", { class: "small" }, kind)))];
+
+  // El "script": el personaje (comportamiento, física, poses) u objeto que es.
+  const script = el("select", {});
+  const opt = ([id, x]) => el("option", { value: id }, x.name || x.label || id);
+  if (isPlayer) script.append(...characters("player").map(opt));
+  else {
+    const enemies = characters("enemy"), objects = Object.entries(elements().objects || {});
+    if (enemies.length) script.append(el("optgroup", { label: "Enemigos" }, enemies.map(opt)));
+    if (objects.length) script.append(el("optgroup", { label: "Objetos" }, objects.map(opt)));
+  }
+  if (![...script.options].some((x) => x.value === charId)) script.append(el("option", { value: charId }, objectLabel(o)));
+  script.value = charId;
+  script.addEventListener("change", () => changeProp(() => {
+    if (isPlayer) o.character = script.value;
+    else {
+      if (elements().objects?.[script.value]?.unique) S.level.objects = S.level.objects.filter((x) => x === o || x.type !== script.value);
+      o.type = script.value;
+    }
+  }));
+  out.push(el("label", {}, "Script (qué es y qué hace)", script));
+  if (c) {
+    out.push(el("div", { class: "behavior" }, el("span", { class: "puzzle" }, "🧩"),
+      el("div", {}, el("b", {}, behaviorLabel(c) || "sin comportamiento"),
+        el("span", { class: "small" }, "comportamiento, física, poses y stats"),
+        el("button", { type: "button", class: "link", onclick: () => openCharacters(charId) }, "✎ Editar script"))));
+  } else if (objectDoes(e)) {
+    out.push(el("p", { class: "small" }, objectDoes(e)));
+  }
+  out.push(el("div", { class: "row" },
+    el("label", {}, "X", numberInput(o.x, (v) => changeProp(() => { o.x = v; }))),
+    el("label", {}, "Y (los pies)", numberInput(o.y, (v) => changeProp(() => { o.y = v; })))));
+  const actions = [el("button", { type: "button", onclick: () => centerOn(objectBox(o)) }, "◎ Centrar")];
+  if (!isPlayer) actions.push(el("button", { type: "button", onclick: duplicateSelection }, "⧉ Duplicar"));
+  if (!isPlayer || (o.slot || 1) > 1) actions.push(el("button", { type: "button", onclick: deleteSelection }, "🗑 Borrar"));
+  out.push(el("div", { class: "sel-actions" }, actions));
+  return out;
+}
+
+function decorProps(d, inLayer) {
+  const icon = paletteIcon((g) => { const img = decorImage(d.id); if (ready(img)) fit(g, img); }).canvas;
+  const out = [el("div", { class: "sel-head" }, icon, el("div", {},
+    el("b", {}, elements().decor?.[d.id]?.label || d.id),
+    el("div", { class: "small" }, inLayer ? `Decorado de «${currentLayer()?.name || "la capa"}»` : "Decorado")))];
+  const pick = el("select", {}, Object.entries(elements().decor || {}).map(([id, x]) => el("option", { value: id }, x.label || id)));
+  pick.value = d.id;
+  pick.addEventListener("change", () => changeProp(() => { d.id = pick.value; }));
+  out.push(el("label", {}, "Dibujo", pick));
+  out.push(el("div", { class: "row" },
+    el("label", {}, "X", numberInput(d.x, (v) => changeProp(() => { d.x = v; }))),
+    el("label", {}, "Y", numberInput(d.y, (v) => changeProp(() => { d.y = v; })))));
+  if (!inLayer) {
+    const front = el("input", { type: "checkbox", checked: !!d.front });
+    front.addEventListener("change", () => changeProp(() => { if (front.checked) d.front = true; else delete d.front; }));
+    out.push(el("label", { class: "check" }, front, "Delante de los personajes"));
+  }
+  out.push(el("div", { class: "sel-actions" },
+    el("button", { type: "button", onclick: duplicateSelection }, "⧉ Duplicar"),
+    el("button", { type: "button", onclick: deleteSelection }, "🗑 Borrar")));
+  return out;
+}
+
+$("ins-fold").addEventListener("click", () => {
+  const f = $("scene-box").classList.toggle("folded");
+  $("ins-fold").textContent = f ? "▸" : "▾";
+});
+
+// --- Color de fondo (barra flotante y pestaña Niveles) -------------------
+
+function swatches(root, onPick) {
+  root.replaceChildren(...Object.entries(COLORS).map(([name, css]) => el("button", {
+    type: "button", title: name.toLowerCase().replace("_", " "), style: { background: css },
+    class: (S.level?.background || "BLUE") === name ? "on" : "", onclick: () => onPick(name),
+  })));
+}
+
+function setBackground(name) {
+  changeProp(() => { S.level.background = name; });
+  paintBackground();
+}
+
+function paintBackground() {
+  $("bg-swatch").style.background = COLORS[S.level.background] || COLORS.BLUE;
+  $("lv-bg").classList.add("swatches");
+  swatches($("lv-bg"), setBackground);
+  if (!$("bg-pop").hidden) swatches($("bg-pop").firstChild, setBackground);
+}
+
+$("bg-btn").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  const pop = $("bg-pop");
+  pop.hidden = !pop.hidden;
+  if (!pop.hidden) {
+    const grid = el("div", { class: "swatches" });
+    pop.replaceChildren(el("div", { class: "small" }, "Color de fondo del nivel"), grid);
+    swatches(grid, (name) => { setBackground(name); pop.hidden = true; });
+  }
+});
+document.addEventListener("click", (ev) => { if (!ev.target.closest("#bg-pop")) $("bg-pop").hidden = true; });
+
+// --- Minimapa -------------------------------------------------------------
+
+let miniTimer = null;
+function scheduleMinimap() {
+  if (!miniTimer) miniTimer = setTimeout(() => { miniTimer = null; drawMinimap(); }, 150);
+}
+
+function miniScale() {
+  const T = ts();
+  return Math.min(170 / (S.level.width * T), 110 / (S.level.height * T));
+}
+
+function drawMinimap() {
+  if (!S.level) return;
+  const mc = $("minimap"), g = mc.getContext("2d");
+  const T = ts(), k = miniScale();
+  const w = Math.max(24, Math.round(S.level.width * T * k)), h = Math.max(12, Math.round(S.level.height * T * k));
+  if (mc.width !== w || mc.height !== h) { mc.width = w; mc.height = h; }
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = COLORS[S.level.background] || COLORS.BLUE;
+  g.fillRect(0, 0, w, h);
+  const size = Math.max(1, Math.ceil(T * k));
+  if (!S.hideTiles) {
+    for (const t of S.tiles.values()) {
+      const img = tileImage(t);
+      if (ready(img)) g.drawImage(img, t.x * T * k, t.y * T * k, size, size);
+    }
+  }
+  for (const o of S.level.objects) {
+    if (S.hidden.has(o)) continue;
+    g.fillStyle = o.type === "player" ? "#4cc38a" : objectCharacter(o) ? "#ff6b6b" : "#ffec27";
+    g.fillRect(o.x * k - 1.5, o.y * k - 3, 3, 3);
+  }
+  const r = canvas.getBoundingClientRect();
+  g.strokeStyle = "#fff";
+  g.lineWidth = 1;
+  g.strokeRect(S.view.x * k + 0.5, S.view.y * k + 0.5, r.width / S.view.zoom * k, r.height / S.view.zoom * k);
+}
+
+function minimapGo(ev) {
+  if (!S.level) return;
+  const b = $("minimap").getBoundingClientRect(), k = miniScale();
+  centerOn({ x: (ev.clientX - b.left) / k, y: (ev.clientY - b.top) / k, w: 0, h: 0 });
+}
+$("minimap").addEventListener("pointerdown", (ev) => { $("minimap").setPointerCapture(ev.pointerId); minimapGo(ev); });
+$("minimap").addEventListener("pointermove", (ev) => { if (ev.buttons) minimapGo(ev); });
+
+// --- Panel de la izquierda: pestañas, Personajes y Niveles ---------------
+
+for (const b of document.querySelectorAll("[data-side]")) {
+  b.addEventListener("click", () => {
+    for (const x of document.querySelectorAll("[data-side]")) x.classList.toggle("active", x === b);
+    for (const p of document.querySelectorAll(".side-pane")) p.hidden = p.dataset.pane !== b.dataset.side;
+  });
+}
+function showSidebar(show) {
+  document.body.classList.toggle("side-hidden", !show);
+  $("side-show").hidden = show;
+  localStorage.setItem("sidebar", show ? "1" : "0");
+}
+$("side-hide").addEventListener("click", () => showSidebar(false));
+$("side-show").addEventListener("click", () => showSidebar(true));
+showSidebar(localStorage.getItem("sidebar") !== "0");
+
+/** Los personajes del juego (sus "scripts"): para editarlos o ponerlos en el nivel. */
+function renderChars() {
+  const all = Object.entries(S.project.characters);
+  const count = (id) => S.level?.objects.filter((o) => (o.type === "player" ? o.character : o.type) === id).length || 0;
+  const rowFor = ([id, c]) => {
+    const fits = (c.views || ["side"]).includes(viewMode());
+    const n = count(id);
+    return el("div", { class: "char-row", title: fits ? "" : "No sirve en este tipo de nivel" },
+      objectIcon(c.type === "player" ? { type: "player", character: id } : { type: id }),
+      el("div", { class: "who" },
+        el("b", {}, c.name || id),
+        el("span", { class: "small" }, `${behaviorLabel(c)}${n ? ` · ${n} en este nivel` : ""}${fits ? "" : " · no es de esta vista"}`),
+        el("button", { type: "button", class: "link", onclick: () => openCharacters(id) }, "✎ Editar script")));
+  };
+  if (S.sheet && !ready(S.sheet)) S.sheet.addEventListener("load", renderChars, { once: true });
+  const players = all.filter(([, c]) => c.type === "player"), enemies = all.filter(([, c]) => c.type !== "player");
+  $("char-list").replaceChildren(
+    el("h2", {}, "Jugador"), ...players.map(rowFor),
+    el("h2", {}, "Enemigos"), ...(enemies.length ? enemies.map(rowFor) : [el("p", { class: "small" }, "Ninguno todavía.")]));
+}
+$("char-new").addEventListener("click", () => openCharacters());
+
+function fillLevelSelect() {
+  $("level").innerHTML = S.project.levels.map((l, i) => `<option value="${l}">${i + 1}. ${l}</option>`).join("");
+  if (S.levelName) $("level").value = S.levelName;
+}
+
+/** Los niveles como acordeón: el abierto enseña sus propiedades. */
+function renderLevels() {
+  const card = $("level-card");
+  const items = S.project.levels.map((name, i) => {
+    const open = name === S.levelName;
+    const head = el("button", {
+      type: "button", class: "lvl-head",
+      onclick: () => { if (!open) switchLevel(name); },
+    }, el("span", {}, `${i + 1}. ${open ? S.level.name || name : name}`), open ? "▴" : "▾");
+    const box = el("div", { class: `lvl${open ? " open" : ""}` }, head);
+    if (open) { card.hidden = false; box.append(card); }
+    return box;
+  });
+  $("level-list").replaceChildren(...items);
+}
+
+async function switchLevel(name) {
+  if (!name || name === S.levelName || !confirmDiscard()) { fillLevelSelect(); return; }
+  await openLevel(name).catch((e) => status(e.message, true));
+}
+
+function stepLevel(d) {
+  const list = S.project.levels, i = list.indexOf(S.levelName);
+  switchLevel(list[i + d]);
+}
+$("level-prev").addEventListener("click", () => stepLevel(-1));
+$("level-next").addEventListener("click", () => stepLevel(1));
+
+$("level-dup").addEventListener("click", async () => {
+  if (S.dirty && !(await save())) return;
+  let n = 2;
+  while (S.project.levels.includes(`${S.levelName}_${n}`)) n++;
+  const v = await ask("Duplicar el nivel",
+    [{ label: "Nombre del archivo", value: `${S.levelName}_${n}` }, { label: "Título", value: `${S.level.name || S.levelName} (copia)` }],
+    ([name]) => nameError(name) || (S.project.levels.includes(name) ? "Ya hay un nivel con ese nombre." : ""));
+  if (!v) return;
+  try {
+    const copy = JSON.parse(snapshot());
+    copy.name = v[1] || v[0];
+    await api("PUT", `/api/projects/${S.project.name}/levels/${v[0]}`, copy);
+    S.project.levels.push(v[0]);
+    fillLevelSelect();
+    await openLevel(v[0]);
+    status(`Nivel ${v[0]} creado (copia de otro)`);
+  } catch (e) { status(e.message, true); }
+});
+
+$("level-del").addEventListener("click", async () => {
+  if (S.project.levels.length <= 1) { status("Es el único nivel del juego: no se puede borrar.", true); return; }
+  if (!confirm(`¿Borrar el nivel «${S.levelName}» para siempre? (Si otro nivel iba a este, pasará a terminar el juego.)`)) return;
+  try {
+    const name = S.levelName;
+    await api("DELETE", `/api/projects/${S.project.name}/levels/${name}`);
+    const i = S.project.levels.indexOf(name);
+    S.project.levels.splice(i, 1);
+    S.dirty = false;
+    fillLevelSelect();
+    await openLevel(S.project.levels[Math.max(0, i - 1)]);
+    status(`Nivel ${name} borrado`);
+  } catch (e) { status(e.message, true); }
+});
+
 // --- Arranque -------------------------------------------------------------
 
 const moduleContext = {
@@ -1505,11 +2057,13 @@ Logic.initLogica({
   enemies: () => Object.entries(S.project.characters).filter(([, c]) => c.type !== "player"),
   enemyName: (id) => S.project.characters[id]?.name,
   sounds: () => S.project.sounds,
+  refresh: () => refreshPanels(),
   music: () => S.project.music.map((f) => f.split(".")[0]),
 });
 initPersonajes(moduleContext);
 initJuego(moduleContext);
 
+setTool(S.tool);
 new ResizeObserver(resize).observe($("stage"));
 refreshBackup();
 refreshProjects().catch((e) => status(`No hay conexión con el servidor: ${e.message}`, true));

@@ -20,6 +20,17 @@ Un editor web para hacer juegos 2D sin programar, inspirado en GameFroot, que ex
 - **Un solo formato:** lo que hace el editor web (personajes, sprites, sonidos del sintetizador, mecanismos y disparadores, oleadas) es el mismo JSON que escriben las herramientas Tk de `tools/`. El sintetizador de `editor/sfx.js` da las mismas muestras que `tools/sfxlib.py`.
 - **`objetivo.md` no se sube** al repo (está en `.git/info/exclude`).
 
+## Interfaz del editor
+
+Con la disposición de GameFroot (sus ideas, no su marca ni sus dibujos):
+
+- **Arriba, dos barras:** proyecto, Recursos, Personajes, Juego, Guardar, Probar, Exportar y copia; debajo, deshacer y rehacer y el nivel (‹ › ＋).
+- **A la izquierda, tres pestañas (se puede esconder):** *Piezas* (la paleta, con buscador); *Personajes* (sus «scripts»: cada uno con «Editar script»); *Niveles* (un desplegable por nivel: el abierto enseña sus propiedades, disparadores y oleadas, y deja duplicarlo o borrarlo).
+- **Encima del nivel, a la izquierda, una barra que flota:** seleccionar y mover (V), poner (B), rectángulo (R), borrar (E), mano (H) y el color de fondo. Abajo, el minimapa y el zoom.
+- **A la derecha, un panel que flota:** *Escena* (todo lo del nivel por grupos, con un ojo para ocultarlo solo en el editor; la rejilla, con # o G; capas de fondo) y *Propiedades* de lo seleccionado (Supr lo borra).
+- **Script = personaje.** En GameFroot, a un dibujo se le pone una clase o script con el comportamiento, la física y los movimientos. Aquí eso es el personaje (comportamiento, stats, física y poses): en las propiedades, «Script» cambia cuál es y «Editar script» lo abre. El dibujo y el comportamiento van juntos en el personaje: separarlos del todo cambiaría el formato del kit.
+- **Pendiente (idea de hito):** un editor de bloques al estilo de Scratch («Add new script» de GameFroot) que genere Lua para el kit.
+
 ## Motor: fork de Usagi
 
 - Fork en [github.com/jlcampana/usagi](https://github.com/jlcampana/usagi), copia de [codeberg.org/brettchalupa/usagi](https://codeberg.org/brettchalupa/usagi). Clon local en `/home/pandi/Projects/usagi` (`upstream` = Codeberg, `origin` = GitHub). Ramas `parches/v<versión>`: la versión oficial más nuestros parches (música `.xm`/`.mod` y un jugador por mando).
