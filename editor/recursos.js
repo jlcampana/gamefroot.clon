@@ -311,23 +311,26 @@ async function renderMusic() {
   ];
 }
 
-async function uploadMusic() {
+/** Sube una música nueva. Devuelve el nombre de la pista, o null si no se sube.
+ * También la usan los desplegables de música (nivel y ⚙ Juego). */
+export async function uploadMusic() {
   const file = await pickFile(".ogg,.wav,.mp3,.xm,.mod,.s3m,.it,audio/*");
-  if (!file) return;
+  if (!file) return null;
   const ext = file.name.split(".").pop().toLowerCase();
   const base = slug(file.name.replace(/\.[^.]+$/, ""), "musica");
   const v = await ask("Subir música", [{ label: "Nombre de la pista", value: base }],
     ([n]) => (/^[a-z][a-z0-9_]{0,39}$/.test(n) ? "" : "Minúsculas, números y _, empezando por una letra."));
-  if (!v) return;
+  if (!v) return null;
   const exists = P().music.some((m) => m.split(".")[0] === v[0]);
-  if (exists && !confirm(`Ya hay una música «${v[0]}». ¿Cambiarla por la nueva?`)) return;
+  if (exists && !confirm(`Ya hay una música «${v[0]}». ¿Cambiarla por la nueva?`)) return null;
   try {
     status(`Subiendo ${file.name}…`);
     await putFile(P().name, `assets/music/${v[0]}.${ext}`, file);
     await ctx.reload();
     status(`Música subida: ${v[0]}`);
-    render();
-  } catch (err) { status(err.message, true); }
+    if ($("res-dialog").open) render();
+    return v[0];
+  } catch (err) { status(err.message, true); return null; }
 }
 
 async function removeMusic(file, uses) {

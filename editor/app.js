@@ -7,7 +7,7 @@
 // Ver docs/tecnica/niveles.md.
 
 import { $, COLORS, api, ask, colorOf, el, nameError, startAnim, status } from "./comun.js";
-import { initRecursos } from "./recursos.js";
+import { initRecursos, uploadMusic } from "./recursos.js";
 import { initPersonajes, openCharacters, openSprite, spriteLabel } from "./personajes.js";
 import { initJuego } from "./juego.js";
 import * as Logic from "./logica.js";
@@ -1133,7 +1133,8 @@ function fillProps() {
   next.value = lv.next || "";
   const music = $("lv-music");
   music.innerHTML = '<option value="">(sigue la que sonaba)</option><option value="none">silencio</option>' +
-    S.project.music.map((f) => f.split(".")[0]).map((m) => `<option value="${m}">${m}</option>`).join("");
+    S.project.music.map((f) => f.split(".")[0]).map((m) => `<option value="${m}">${m}</option>`).join("") +
+    '<option value="__upload">⤒ Subir música nueva…</option>';
   music.value = lv.music || "";
   $("lv-show-title").checked = !!lv.show_title;
   fillLayers();
@@ -1262,9 +1263,18 @@ $("lv-name").addEventListener("change", (ev) => { changeProp(() => { S.level.nam
 $("lv-next").addEventListener("change", (ev) => changeProp(() => {
   if (ev.target.value) S.level.next = ev.target.value; else delete S.level.next;
 }));
-$("lv-music").addEventListener("change", (ev) => changeProp(() => {
-  if (ev.target.value) S.level.music = ev.target.value; else delete S.level.music;
-}));
+$("lv-music").addEventListener("change", async (ev) => {
+  let value = ev.target.value;
+  if (value === "__upload") {
+    ev.target.value = S.level.music || "";   // mientras se sube, la de antes
+    value = await uploadMusic();             // recarga el proyecto (y este desplegable)
+    if (!value) return;
+  }
+  changeProp(() => {
+    if (value) S.level.music = value; else delete S.level.music;
+  });
+  $("lv-music").value = S.level.music || "";
+});
 $("lv-show-title").addEventListener("change", (ev) => changeProp(() => {
   if (ev.target.checked) S.level.show_title = true; else delete S.level.show_title;
 }));

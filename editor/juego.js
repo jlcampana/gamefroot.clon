@@ -4,6 +4,7 @@
 
 import { $, el, putFile, status } from "./comun.js";
 import { spriteLabel } from "./personajes.js";
+import { uploadMusic } from "./recursos.js";
 
 let ctx = null;
 
@@ -33,8 +34,20 @@ function open() {
   fields.title = el("input", { value: info.title || "", maxlength: 60 });
   fields.music = el("select", {},
     el("option", { value: "" }, "(sin música)"),
-    tracks.map((t) => el("option", { value: t }, t)));
+    tracks.map((t) => el("option", { value: t }, t)),
+    el("option", { value: "__upload" }, "⤒ Subir música nueva…"));
   fields.music.value = info.music || "";
+  let lastMusic = fields.music.value;
+  fields.music.addEventListener("change", async () => {
+    if (fields.music.value !== "__upload") { lastMusic = fields.music.value; return; }
+    fields.music.value = lastMusic;   // mientras se sube, la de antes
+    const name = await uploadMusic();
+    if (!name) return;
+    if (![...fields.music.options].some((o) => o.value === name)) {
+      fields.music.insertBefore(el("option", { value: name }, name), fields.music.lastElementChild);
+    }
+    fields.music.value = lastMusic = name;
+  });
   fields.start = el("select", {},
     el("option", { value: "" }, "(el jugador elige el nivel en el menú)"),
     p.levels.map((l) => el("option", { value: l }, `nivel: ${l}`)));
