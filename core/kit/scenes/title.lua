@@ -15,6 +15,7 @@ local WorldPlay = require("core.kit.game.world_play")
 local Cutscene = require("core.cutscene")
 local CutscenePlay = require("core.kit.game.cutscene_play")
 local I18n = require("core.i18n")
+local Join = require("core.kit.scenes.join")
 
 local M = {}
 
@@ -42,7 +43,8 @@ local function entries()
   local list = {}
   if info.start then
     local world = info.start:match("^world:(.+)$")
-    table.insert(list, { label = I18n.t("new_game"), scene = "level", world = world, level = not world and info.start or nil })
+    table.insert(list, { label = I18n.t("new_game"), scene = "level", world = world, level = not world and info.start or nil,
+                         new_game = true })
   end
   local all = info.level_select ~= false or State.debug
   for _, name in ipairs(World.list()) do
@@ -82,14 +84,16 @@ local function start(entry)
   State.members = nil
   State.result = nil
   State.world = nil
+  State.new_game = entry.new_game == true  -- para desbloquear al pasarse el juego (unlocks.lua)
   State.level_name = entry.level
   if entry.continue then
     WorldPlay.continue(entry.world)
   elseif entry.world then
     WorldPlay.start(entry.world)
   end
-  -- Con varios jugadores posibles, antes la pantalla "¿Quién juega?".
-  if Config.game().players.max > 1 then
+  -- Con varios jugadores posibles o personajes para elegir, antes la
+  -- pantalla "¿Quién juega?" / "Elige personaje".
+  if Join.needed(State.level_name) then
     SwitchScene("join")
   else
     SwitchScene(entry.scene)

@@ -6,7 +6,7 @@
 
 | | Dónde | Qué es |
 |---|---|---|
-| **Kit** | `core/kit/scenes/` | título (con logotipo, "Nueva partida" y la lista de niveles opcional), "¿Quién juega?", la escena de juego (`level`), los créditos del final (`credits`, `data/credits.json`), el resultado |
+| **Kit** | `core/kit/scenes/` | título (con logotipo, "Nueva partida" y la lista de niveles opcional), "¿Quién juega?" / "Elige personaje", la escena de juego (`level`), los créditos del final (`credits`, `data/credits.json`), el resultado |
 | | `core/kit/game/` | la entrada (`controls.lua`), vidas y puntos, combate, marcador, dificultad, acciones de los disparadores, objetos, mapa, mundos, cinemáticas |
 | | `core/kit/entities/` | el jugador, las balas, los enemigos (todas las IA) |
 | **El juego** | `games/<juego>/src/main.lua` | qué escenas registra (las del kit y las suyas) y sus IA propias (`Enemies.register`) |

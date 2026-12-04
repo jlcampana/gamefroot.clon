@@ -104,4 +104,13 @@ return {
   join_help3 = { es = "Un solo jugador: Z / X o el mando", en = "One player: Z / X or a gamepad",
                  ja = "ひとりで: Z / X または コントローラー" },
   join_start = { es = "J1: DISPARAR para empezar", en = "P1: SHOOT to start", ja = "P1: ショットで スタート" },
+  join_locked = { es = "Ese personaje aún está bloqueado", en = "That character is still locked",
+                  ja = "その キャラクターは まだ つかえない" },
+
+  -- Elegir personaje (un jugador) y desbloquear (core/kit/game/unlocks.lua)
+  choose_title = { es = "ELIGE PERSONAJE", en = "CHOOSE YOUR CHARACTER", ja = "キャラクターを えらぼう" },
+  choose_help = { es = "Izquierda / derecha: cambiar", en = "Left / right: change", ja = "ひだり / みぎ: かえる" },
+  locked_hint = { es = "Pásate el juego para desbloquearlo", en = "Beat the game to unlock it",
+                  ja = "ゲームを クリアすると つかえる" },
+  unlocked_new = { es = "¡Nuevo personaje: {name}!", en = "New character: {name}!", ja = "あたらしい キャラクター: {name}!" },
 }

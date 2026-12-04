@@ -3,6 +3,7 @@
 // Lo que no se toca aquí se conserva tal cual. Ver core/config.lua (DEFAULTS).
 
 import { $, el, putFile, status } from "./comun.js";
+import { spriteLabel } from "./personajes.js";
 
 let ctx = null;
 
@@ -46,6 +47,22 @@ function open() {
   fields.friendlyFire = el("input", { type: "checkbox", checked: !!players.friendly_fire });
   fields.map = el("input", { type: "checkbox", checked: g.map?.enabled !== false });
 
+  // Dibujos para elegir con cuál se juega (players.sprites, core/kit/game/unlocks.lua).
+  // Los de los personajes jugadores ya se pueden elegir: no salen aquí.
+  const own = new Set(Object.values(p.characters || {}).filter((c) => c.type === "player").map((c) => c.sprite));
+  const chosen = new Map((players.sprites || []).map((e) => (typeof e === "string" ? [e, {}] : [e.sprite, e])));
+  fields.sprites = Object.keys(p.sprites || {}).filter((n) => !own.has(n)).sort().map((name) => {
+    const sel = el("select", {},
+      el("option", { value: "" }, "no"),
+      el("option", { value: "always" }, "sí, desde el principio"),
+      el("option", { value: "clear" }, "sí, al pasarse el juego"));
+    const e = chosen.get(name);
+    sel.value = !e ? "" : e.unlock === "clear" ? "clear" : "always";
+    return { name, sel };
+  });
+  // Los que no se tocan aquí (dibujos que ya no existen...) se conservan.
+  fields.otherSprites = (players.sprites || []).filter((e) => !fields.sprites.some((f) => f.name === (e.sprite || e)));
+
   $("game-body").replaceChildren(
     row("Título", fields.title, "Sale en grande en la pantalla de título."),
     row("Música del título", fields.music),
@@ -55,6 +72,11 @@ function open() {
     check("Vidas compartidas entre los jugadores", fields.sharedLives),
     check("Fuego amigo (las balas de un jugador hieren a los demás)", fields.friendlyFire),
     check("Mapa del nivel (minimapa)", fields.map),
+    el("h3", {}, "Personajes para elegir"),
+    el("p", { class: "small" }, fields.sprites.length
+      ? "El jugador puede jugar con otro dibujo (con el mismo script). Si hay alguno, antes de empezar sale «Elige personaje»; los que aún no se han ganado salen en silueta."
+      : "Todavía no hay más dibujos que los de los jugadores. Haz uno en Personajes › Nuevo dibujo, o usa el de un enemigo."),
+    ...fields.sprites.map(({ name, sel }) => row(spriteLabel(name), sel)),
     row("Créditos", fields.credits, "Quién ha hecho el juego, la música..."),
   );
   $("game-error").textContent = "";
@@ -80,6 +102,9 @@ async function save() {
   if (credits) g.info.credits = credits; else delete g.info.credits;
   g.players = { ...(g.players || {}), max: Number(fields.players.value),
     shared_lives: fields.sharedLives.checked, friendly_fire: fields.friendlyFire.checked };
+  const sprites = [...fields.otherSprites, ...fields.sprites.filter((f) => f.sel.value)
+    .map((f) => (f.sel.value === "clear" ? { sprite: f.name, unlock: "clear" } : { sprite: f.name }))];
+  if (sprites.length) g.players.sprites = sprites; else delete g.players.sprites;
   g.map = { ...(g.map || {}), enabled: fields.map.checked };
   try {
     await putFile(p.name, "src/data/game.json", g);
