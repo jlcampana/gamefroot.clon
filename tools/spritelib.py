@@ -16,8 +16,16 @@ Un personaje se define en games/<juego>/assets/anims/<nombre>.json:
   "scale": 1,                              escala al empaquetar (1 = tamaño real)
   "anchor": {"anim": "idle", "frame": 0},  anclaje automático desde ese fotograma
          o  {"x": 130, "y": 245},          anclaje manual (en píxeles de la celda)
+  "name": "Murciélago",                    nombre para mostrar (opcional)
+  "box": {"w": 20, "h": 14},               caja de colisión del DIBUJO en el juego (opcional;
+                                           crouch_h para agacharse): la usa cualquier
+                                           personaje que lleve este dibujo. Sin ella, la del personaje
   "preview_box": {"w": 40, "h": 112},      caja de colisión de referencia (solo editor)
-  "animations": {
+  "animations": {                          nombres comunes (core/anim.lua, COMMON_ANIMS):
+                                           idle (la única que hace falta), move, jump, fall,
+                                           land, attack, hurt, crouch, alert, stun, left,
+                                           right y <nombre>_up / _down; valen también los de
+                                           las poses de antes (run, walk...)
     "idle": {
       "fps": 8, "loop": true,
       "frames": [
@@ -42,6 +50,10 @@ import sys
 from pathlib import Path
 
 from PIL import Image
+
+# Nombres comunes de las animaciones de un dibujo (= Anim.COMMON de core/anim.lua):
+# cualquier dibujo sirve con cualquier comportamiento. Solo "idle" hace falta.
+COMMON_ANIMS = ["idle", "move", "jump", "fall", "land", "attack", "hurt", "crouch", "alert", "stun", "left", "right"]
 
 def find_root():
     """La carpeta del repositorio. Normalmente, la de encima de tools/; con
@@ -249,26 +261,26 @@ def character_color(c):
     return PALETTE.get(c.get("color") or "", (255, 0, 255))
 
 
-def character_preview(c, cell=None):
-    """Imagen de un personaje: su sprite en la animación de reposo (recortada)
-    o, sin sprite, la caja de su color. None si falta la imagen del sprite."""
+def character_preview(c, cell=None, sprite=None):
+    """Imagen de un personaje: su dibujo (o `sprite`, otro dibujo) en la
+    animación de reposo (recortada) o, sin dibujo, la caja de su color."""
     from PIL import ImageDraw
-    if c.get("sprite"):
+    sprite = sprite or c.get("sprite")
+    if sprite:
         try:
             cell = cell or sprite_size()
-            defn = load_definition(c["sprite"])
-            anims = c.get("anims", {})
+            defn = load_definition(sprite)
+            # El mapa pose -> animación del personaje solo vale con su dibujo.
+            anims = c.get("anims", {}) if sprite == c.get("sprite") else {}
             pose = "idle" if c.get("type") == "player" else next(iter(anims), "idle")
-            name = anims.get(pose, pose)
-            if name not in defn["animations"]:
-                name = next(iter(defn["animations"]))
+            name = start_anim(defn["animations"], anims, pose)
             ref = defn["animations"][name]["frames"][0]
-            full = frame_cell(c["sprite"], defn, ref, cell)
+            full = frame_cell(sprite, defn, ref, cell)
             box = full.getchannel("A").getbbox()
             return full.crop(box) if box else full
         except Exception:
             pass
-    size = c.get("size", {})
+    size = sprite_box(sprite) or c.get("size", {})
     w, h = max(4, int(size.get("w", 32))), max(4, int(size.get("h", 32)))
     img = Image.new("RGBA", (w, h), character_color(c) + (255,))
     d = ImageDraw.Draw(img)
@@ -285,6 +297,60 @@ def list_sprites():
 
 def load_definition(name):
     return json.loads((ANIM_DEFS_DIR / f"{name}.json").read_text())
+
+
+def sprite_box(name):
+    """Caja de colisión del dibujo ({w, h, crouch_h?}) o None (= Anim.size)."""
+    if not name:
+        return None
+    try:
+        box = load_definition(name).get("box")
+    except (OSError, ValueError):
+        return None
+    return box if isinstance(box, dict) and box.get("w") and box.get("h") else None
+
+
+# --- Nombres comunes y sustitutos (= core/anim.lua: Anim.resolve, Anim.start) ---
+
+# Pose de un comportamiento -> nombre común.
+POSE_OF = {"run": "move", "walk": "move", "fly": "move", "chase": "move", "patrol": "move",
+           "charge": "attack", "shoot": "attack", "recover": "stun"}
+# Si falta, la siguiente que se prueba (las demás no se sustituyen).
+ANIM_FALLBACK = {"move": "idle", "jump": "fall", "fall": "jump", "alert": "idle", "stun": "hurt"}
+
+
+def anim_candidates(pose):
+    """Nombres que se prueban para una pose, en orden."""
+    out = [pose]
+    name, visited = POSE_OF.get(pose, pose), set()
+    while name and name not in visited:
+        visited.add(name)
+        for n in [name] + sorted(old for old, common in POSE_OF.items() if common == name):
+            if n not in out:
+                out.append(n)
+        name = ANIM_FALLBACK.get(name)
+    return out
+
+
+def resolve_anim(available, anim_map, pose, direction=None):
+    """La animación del dibujo para una pose (available: sus nombres), con
+    dirección ("move_up") si la tiene; None si no tiene ninguna parecida."""
+    anim_map = anim_map or {}
+    for n in anim_candidates(pose):
+        if direction:
+            name = anim_map.get(f"{n}_{direction}", f"{n}_{direction}")
+            if name in available:
+                return name
+        name = anim_map.get(n, n)
+        if name in available:
+            return name
+    return None
+
+
+def start_anim(available, anim_map, pose):
+    """Para empezar: la de la pose, la de "idle" o la primera (por nombre)."""
+    return (resolve_anim(available, anim_map, pose) or resolve_anim(available, anim_map, "idle")
+            or (min(available) if available else pose))
 
 
 def save_definition(name, definition):
@@ -835,6 +901,12 @@ def build_sprite(name, definition, cell, cols=COLUMNS):
     ref = reference_frame(name, definition, cell, cache)
     if ref is not None:
         data["footprint"] = footprints(ref)
+    # El nombre y la caja del dibujo pasan al juego (Anim.name, Anim.size).
+    if definition.get("name"):
+        data["name"] = definition["name"]
+    box = definition.get("box")
+    if isinstance(box, dict) and box.get("w") and box.get("h"):
+        data["size"] = {k: int(box[k]) for k in ("w", "h", "crouch_h") if box.get(k)}
     return sheet, data
 
 

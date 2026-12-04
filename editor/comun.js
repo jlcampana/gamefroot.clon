@@ -164,3 +164,55 @@ export function pickFile(accept) {
     input.click();
   });
 }
+
+// --- Animaciones: nombres comunes y sustitutos ---------------------------------
+// (= core/anim.lua: Anim.COMMON, Anim.resolve, Anim.start; = tools/spritelib.py).
+// Cualquier dibujo sirve con cualquier comportamiento: cada pose del
+// comportamiento ("walk", "chase"...) usa la animación de su nombre común
+// ("move") y, si el dibujo no la tiene, una parecida.
+
+export const COMMON_ANIMS = {
+  idle: "quieto", move: "andar / correr / volar", jump: "subiendo", fall: "cayendo", land: "aterrizar",
+  attack: "atacar / disparar", hurt: "golpeado", crouch: "agachado", alert: "alerta", stun: "aturdido",
+  left: "inclinarse a la izquierda (naves)", right: "inclinarse a la derecha (naves)",
+};
+
+const POSE_OF = { run: "move", walk: "move", fly: "move", chase: "move", patrol: "move", charge: "attack", shoot: "attack", recover: "stun" };
+const ANIM_FALLBACK = { move: "idle", jump: "fall", fall: "jump", alert: "idle", stun: "hurt" };
+
+/** El nombre común de una pose ("walk" → "move"). */
+export const commonAnim = (pose) => POSE_OF[pose] || pose;
+
+/** Los nombres de antes que valen por un nombre común ("move" → run, walk...). */
+export const oldAnimNames = (common) => Object.keys(POSE_OF).filter((p) => POSE_OF[p] === common).sort();
+
+function animCandidates(pose) {
+  const out = [pose];
+  const visited = new Set();
+  for (let name = POSE_OF[pose] || pose; name && !visited.has(name); name = ANIM_FALLBACK[name]) {
+    visited.add(name);
+    for (const n of [name, ...oldAnimNames(name)]) if (!out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
+/** La animación de un dibujo para una pose (has(nombre) dice si la tiene), con
+ *  dirección ("move_up") si la hay; null si no tiene ninguna parecida. */
+export function resolveAnim(has, map, pose, dir) {
+  map ||= {};
+  for (const n of animCandidates(pose)) {
+    if (dir) {
+      const name = map[`${n}_${dir}`] || `${n}_${dir}`;
+      if (has(name)) return name;
+    }
+    const name = map[n] || n;
+    if (has(name)) return name;
+  }
+  return null;
+}
+
+/** Para empezar: la de la pose, la de "idle" o la primera (por nombre). */
+export function startAnim(names, map, pose) {
+  const has = (n) => names.includes(n);
+  return resolveAnim(has, map, pose) || resolveAnim(has, map, "idle") || [...names].sort()[0] || null;
+}

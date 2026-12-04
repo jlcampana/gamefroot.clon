@@ -262,7 +262,7 @@ end
 function WorldPlay.respawn_at_save(reinit)
   if not WorldPlay.active() or not WorldPlay.saved(State.world.name) then return false end
   local members = {}
-  for i, p in ipairs(State.stats.players) do members[i] = { source = p.source, character = p.character } end
+  for i, p in ipairs(State.stats.players) do members[i] = { source = p.source, character = p.character, sprite = p.sprite } end
   State.members = members
   State.stats = nil
   WorldPlay.continue(State.world.name)

@@ -6,9 +6,9 @@
 //   objects [{type, x, y, ...}]    x = centro, y = pies, en píxeles del mundo
 // Ver docs/tecnica/niveles.md.
 
-import { $, COLORS, api, ask, colorOf, el, nameError, status } from "./comun.js";
+import { $, COLORS, api, ask, colorOf, el, nameError, startAnim, status } from "./comun.js";
 import { initRecursos } from "./recursos.js";
-import { initPersonajes, openCharacters } from "./personajes.js";
+import { initPersonajes, openCharacters, openSprite, spriteLabel } from "./personajes.js";
 import { initJuego } from "./juego.js";
 import * as Logic from "./logica.js";
 
@@ -142,11 +142,25 @@ function tileImage(t) {
 
 // --- Objetos --------------------------------------------------------------
 
+/** El dibujo con el que sale un personaje del nivel: el suyo ("sprite") o el
+ *  de su script (= Characters.sprite de core/characters.lua). */
+function objectSprite(o) {
+  return o.sprite || objectCharacter(o)?.sprite || null;
+}
+
+/** La caja de choque de un dibujo (assets/anims/<sprite>.json: "box") o null (= Anim.size). */
+function spriteBox(sprite) {
+  const b = sprite && S.project.sprites?.[sprite]?.box;
+  return b?.w && b?.h ? b : null;
+}
+
 /** Caja de un objeto en el mundo: {x, y, w, h} (x, y = esquina superior izquierda). */
 function objectBox(o) {
   const c = objectCharacter(o);
   let w = 32, h = 32;
-  if (c?.size) ({ w, h } = c.size);
+  const own = c && spriteBox(objectSprite(o));
+  if (own) ({ w, h } = own);
+  else if (c?.size) ({ w, h } = c.size);
   else {
     const e = elements().objects?.[o.type];
     if (e) { w = e.w || w; h = e.h || h; }
@@ -597,12 +611,13 @@ function drawLayers() {
   ctx.restore();
 }
 
-/** El primer fotograma de la animación "idle" (o de la primera que haya). */
-function spriteFrame(c) {
-  const a = c?.sprite && S.project.anims[c.sprite];
+/** El primer fotograma de la animación de reposo (como Anim.start: "idle" o
+ *  la primera que haya) de un personaje con su dibujo o con otro (`sprite`). */
+function spriteFrame(c, sprite = c?.sprite) {
+  const a = sprite && S.project.anims[sprite];
   if (!a || !ready(S.sheet)) return null;
-  const anim = a.anims.idle || Object.values(a.anims)[0];
-  const index = anim?.frames?.[0];
+  const name = startAnim(Object.keys(a.anims), sprite === c?.sprite ? c.anims : {}, "idle");
+  const index = a.anims[name]?.frames?.[0];
   if (!index) return null;
   const cell = a.cell, cols = Math.floor(S.sheet.naturalWidth / cell);
   return { a, sx: ((index - 1) % cols) * cell, sy: Math.floor((index - 1) / cols) * cell, cell };
@@ -614,7 +629,7 @@ function drawObject(o, alpha = 1) {
   const b = objectBox(o);
   const c = objectCharacter(o);
   ctx.globalAlpha = alpha;
-  const f = spriteFrame(c);
+  const f = c && spriteFrame(c, objectSprite(o));
   if (f) {
     // Como Anim.draw (core/anim.lua): el ancla del dibujo en el centro de los pies.
     ctx.drawImage(S.sheet, f.sx, f.sy, f.cell, f.cell,
@@ -1719,7 +1734,8 @@ function renderScene() {
     hidden: S.hideTiles, toggle: () => { S.hideTiles = !S.hideTiles; }, pick: () => {},
   })], null);
   const objs = S.level.objects;
-  const objLabel = (o) => (o.type === "player" ? `${(o.slot || 1) > 1 ? `Jugador ${o.slot}` : "Inicio"} · ${objectLabel(o)}` : objectLabel(o));
+  const withSprite = (o, text) => (o.sprite ? `${text} (como ${spriteLabel(o.sprite)})` : text);
+  const objLabel = (o) => withSprite(o, o.type === "player" ? `${(o.slot || 1) > 1 ? `Jugador ${o.slot}` : "Inicio"} · ${objectLabel(o)}` : objectLabel(o));
   group("objects", "Personajes y objetos", refRows(objs, "object", objLabel, objectBox), groupEyeFor(objs));
   group("front", "Decorados delante", refRows(front, "decor", decorLabel, decorBox), groupEyeFor(front));
   const T = ts();
@@ -1738,7 +1754,7 @@ function renderScene() {
 function objectIcon(o) {
   const c = objectCharacter(o);
   return paletteIcon((g) => {
-    const f = spriteFrame(c);
+    const f = c && spriteFrame(c, objectSprite(o));
     if (f) { const r = opaqueBox(S.sheet, f.sx, f.sy, f.cell); fit(g, S.sheet, r.x, r.y, r.w, r.h); return; }
     const e = elements().objects?.[o.type];
     const img = e?.decor && assetImage(elements().decor?.[e.decor]?.image);
@@ -1807,6 +1823,15 @@ function objectProps(o) {
       o.type = script.value;
     }
   }));
+  if (c) {
+    // El dibujo va aparte del script: cualquiera sirve (el de un enemigo para el jugador...).
+    const pic = el("select", {},
+      el("option", { value: "" }, `(el de su script${c.sprite ? `: ${spriteLabel(c.sprite)}` : ""})`),
+      Object.keys(S.project.sprites || {}).map((n) => el("option", { value: n }, spriteLabel(n))));
+    pic.value = o.sprite && S.project.sprites?.[o.sprite] ? o.sprite : "";
+    pic.addEventListener("change", () => changeProp(() => { if (pic.value) o.sprite = pic.value; else delete o.sprite; }));
+    out.push(el("label", {}, "Dibujo (cómo se ve)", pic));
+  }
   out.push(el("label", {}, "Script (qué es y qué hace)", script));
   if (c) {
     out.push(el("div", { class: "behavior" }, el("span", { class: "puzzle" }, "🧩"),
@@ -1967,9 +1992,26 @@ function renderChars() {
   };
   if (S.sheet && !ready(S.sheet)) S.sheet.addEventListener("load", renderChars, { once: true });
   const players = all.filter(([, c]) => c.type === "player"), enemies = all.filter(([, c]) => c.type !== "player");
+  // Los dibujos, aparte: cualquiera sirve con cualquier script.
+  const spriteRow = (name) => {
+    const users = all.filter(([, c]) => c.sprite === name).map(([id, c]) => c.name || id);
+    const placed = S.level?.objects.filter((o) => o.sprite === name).length || 0;
+    const icon = paletteIcon((g) => {
+      const f = spriteFrame({ sprite: name, anims: {} }, name);
+      if (f) { const r = opaqueBox(S.sheet, f.sx, f.sy, f.cell); fit(g, S.sheet, r.x, r.y, r.w, r.h); }
+    }).canvas;
+    return el("div", { class: "char-row" }, icon,
+      el("div", { class: "who" },
+        el("b", {}, spriteLabel(name)),
+        el("span", { class: "small" }, [users.length ? `de ${users.join(", ")}` : "sin script", placed ? `${placed} con él en este nivel` : ""].filter(Boolean).join(" · ")),
+        el("button", { type: "button", class: "link", onclick: () => openSprite(name) }, "✎ Editar dibujo")));
+  };
+  const sprites = Object.keys(S.project.sprites || {});
   $("char-list").replaceChildren(
-    el("h2", {}, "Jugador"), ...players.map(rowFor),
-    el("h2", {}, "Enemigos"), ...(enemies.length ? enemies.map(rowFor) : [el("p", { class: "small" }, "Ninguno todavía.")]));
+    el("h2", {}, "Scripts · Jugador"), ...players.map(rowFor),
+    el("h2", {}, "Scripts · Enemigos"), ...(enemies.length ? enemies.map(rowFor) : [el("p", { class: "small" }, "Ninguno todavía.")]),
+    el("h2", {}, "Dibujos"), ...(sprites.length ? sprites.map(spriteRow) : [el("p", { class: "small" }, "Ninguno todavía.")]),
+    el("button", { type: "button", class: "link", onclick: () => openSprite() }, "＋ Nuevo dibujo"));
 }
 $("char-new").addEventListener("click", () => openCharacters());
 

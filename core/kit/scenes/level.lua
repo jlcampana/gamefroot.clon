@@ -84,8 +84,10 @@ end
 
 -- Objetos del nivel: {"type": "player", "character": <id>, "slot": n} (el
 -- inicio de cada jugador; sin "slot", el 1), {"type": "goal"} y, para los
--- enemigos, type = id del personaje. x es el centro e y los pies. El tamaño
--- de la meta sale de data/elements.json; el de los personajes, de su "size".
+-- enemigos, type = id del personaje. Jugadores y enemigos pueden llevar otro
+-- dibujo: "sprite" (data/anims/<sprite>.json). x es el centro e y los pies.
+-- El tamaño de la meta sale de data/elements.json; el de los personajes, de
+-- su dibujo o de su "size" (Characters.size).
 local function goal_size(lv)
   local o = lv.elements.objects and lv.elements.objects.goal or {}
   return o.w or 32, o.h or 32
@@ -106,7 +108,7 @@ local function start_object(lv, slot)
     first = en and { x = en.x, y = en.y } or { x = lv.world_w / 2, y = lv.world_h / 2 }
   end
   assert(first, "level " .. lv.name .. " has no player start")
-  return { x = first.x + (slot - 1) * 48, y = first.y, character = first.character }
+  return { x = first.x + (slot - 1) * 48, y = first.y, character = first.character, sprite = first.sprite }
 end
 
 local view_of = Level.view
@@ -117,14 +119,16 @@ local function members(lv)
   if State.stats then
     local list = {}
     for i, p in ipairs(State.stats.players) do
-      list[i] = { character = p.character, source = p.source }
+      list[i] = { character = p.character, source = p.source, sprite = p.sprite }
     end
     return list
   end
-  ---@type {source: string, character: string?}[]
+  ---@type {source: string, character: string?, sprite: string?}[]
   local list = State.members or { { source = "any" } }
   for i, m in ipairs(list) do
-    m.character = m.character or start_object(lv, i).character or WorldPlay.character()
+    local start = start_object(lv, i)
+    if not m.character and start.character then m.sprite = m.sprite or start.sprite end
+    m.character = m.character or start.character or WorldPlay.character()
       or Characters.of_type("player")[1]
     assert(m.character, "level " .. lv.name .. ": the player start needs a \"character\"")
   end
@@ -138,7 +142,7 @@ function M.init()
   local players = {}
   for slot, m in ipairs(stats.players) do
     local start = start_object(lv, slot)
-    local p = Player.new(0, 0, m.character, slot)
+    local p = Player.new(0, 0, m.character, slot, m.sprite)
     p.x, p.y = start.x - p.w / 2, start.y - p.h
     p.out = m.out
     players[slot] = p
@@ -148,10 +152,10 @@ function M.init()
   local enemies, spawned = {}, {}
   for i, o in ipairs(lv.data.objects or {}) do
     if Enemies.is_enemy(o.type) and not WorldPlay.is_dead(i) then
-      local size = Characters.require(o.type).size
+      local size = Characters.size(Characters.require(o.type), o.sprite)
       -- route / wait: la ruta de patrulla de un centinela (en baldosas).
       local e = Enemies.spawn(o.type, o.x - size.w / 2, o.y - size.h, { ground_y = o.y, view = view_of(lv),
-        route = o.route, wait = o.wait, dir = o.dir, tile_size = lv.tilemap.ts })
+        route = o.route, wait = o.wait, dir = o.dir, tile_size = lv.tilemap.ts, sprite = o.sprite })
       e.obj_index = i
       spawned[i] = o.type
       table.insert(enemies, e)
@@ -254,9 +258,9 @@ local function spawn_wave_enemy(g, d, n)
   local cam = g.camera
   local lane = (d.lane or 0.5) + (n - 1) * (d.lane_step or 0)
   local first = Paths.points(d.path or "straight", cam.scroll_dir, usagi.GAME_W, usagi.GAME_H, lane)[1]
-  local size = Characters.require(d.enemy).size
+  local size = Characters.size(Characters.require(d.enemy), d.sprite)
   table.insert(g.enemies, Enemies.spawn(d.enemy, cam.x + first.x - size.w / 2, cam.y + first.y - size.h / 2,
-    { view = "autoscroll", path = d.path, lane = lane, after = d.after, from_wave = true }))
+    { view = "autoscroll", path = d.path, lane = lane, after = d.after, from_wave = true, sprite = d.sprite }))
 end
 
 local function game_over()

@@ -30,8 +30,10 @@ bin/usagi     el motor (scripts/install-usagi.sh; en .gitignore)
 
 - Todo en español: código comentado, mensajes, documentación y commits.
 - El formato de los datos es el del kit (`docs/tecnica/niveles.md` y el `CLAUDE.md` de usagi-core, cuyas reglas de `core/` siguen valiendo). El editor web debe escribir lo mismo que `tools/level-editor.py`.
-- Lo que debe coincidir en dos sitios: autotiling y pendientes (`core/tilemap.lua` = `tileImage`/`SLOPES` de `editor/app.js`); dibujo de sprites (`Anim.draw` = `drawObject`); el sintetizador (`tools/sfxlib.py` = `editor/sfx.js`); personaje nuevo (`tools/character-editor.py` = `personajes.js`).
+- Lo que debe coincidir en dos sitios: autotiling y pendientes (`core/tilemap.lua` = `tileImage`/`SLOPES` de `editor/app.js`); dibujo de sprites (`Anim.draw` = `drawObject`); el sintetizador (`tools/sfxlib.py` = `editor/sfx.js`); personaje nuevo (`tools/character-editor.py` = `personajes.js`); nombres comunes de las animaciones y sus sustitutos (`Anim.resolve` de `core/anim.lua` = `resolve_anim` de `tools/spritelib.py` = `resolveAnim` de `editor/comun.js`).
+- Dibujo y script van por separado: el personaje (`data/characters/`) es el script; el dibujo (`assets/anims/`) se puede cambiar por objeto del nivel (`"sprite"`). Ver `docs/tecnica/sprites-y-animacion.md`, 6.3.
 - Motor: siempre `./bin/usagi` (versión de `.usagi-version`, del fork `jlcampana/usagi`).
 - Servidor: `cd server && cargo run -- --no-open` → http://127.0.0.1:7878. En nazarick, como servicio: docs/nazarick.md.
 - Pruebas: `tests/run.sh` (Lua de core/ y `cargo test`). Las de la interfaz se han hecho con Playwright y Chrome sin ventana (fuera del repo).
 - Al probar el servidor, usa `XDG_CONFIG_HOME` apuntando a una carpeta temporal para no tocar la configuración real de la copia de seguridad (`~/.config/gamefroot-clon/`).
+- Para probar sobre una copia de los proyectos (`--root <copia>`), arranca también con `USAGI_CORE_ROOT=<copia>`: las herramientas de Python buscan la raíz desde su propia ubicación real (aunque `tools/` sea un enlace) y, sin esa variable, Probar y Exportar trabajarían sobre los `games/` de verdad. En la copia, `core/` tiene que ser una copia de verdad, no un enlace: `tools/sync-core.sh` usa `find`, que no entra en un enlace.

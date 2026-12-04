@@ -153,7 +153,7 @@ return frames[i + 1]                 -- +1 porque las listas de Lua empiezan en 
 
 ### 6.2 Qué animación toca: del estado del personaje a la animación
 
-La lógica del juego no elige dibujos: elige **poses** (corre, salta, cae...). Una función decide la pose y el **personaje** dice qué animación de su sprite va con ella (`"anims": {"run": "run", "alert": "windup"}`; si una pose no está en la lista, se usa la animación con su mismo nombre):
+La lógica del juego no elige dibujos: elige **poses** (corre, salta, cae...). Una función decide la pose y `Anim.resolve` busca en el dibujo la animación que va con ella (6.3):
 
 ```lua
 -- core/kit/entities/player.lua, función animate (simplificada)
@@ -164,14 +164,41 @@ elseif disparando then          pose = "attack"
 elseif corriendo then           pose = "run"
 else                            pose = "idle"
 end
-local name = Characters.anim_for(personaje, pose)   -- pose -> animación del sprite
-Anim.play(p.anim, name)   -- si es la misma que ya sonaba, no la reinicia
+local name = Anim.resolve(p.sprite, p.anims, pose)   -- pose -> animación del dibujo (o nil)
+if name then Anim.play(p.anim, name) end   -- si es la misma que ya sonaba, no la reinicia
 Anim.update(p.anim, dt)   -- avanza su reloj
 ```
 
 `Anim.play` **solo reinicia** el reloj (`t = 0`) si la animación cambia. Si no, al llamarla en cada frame la carrera volvería siempre a su primer dibujo y nunca avanzaría. Para reiniciar a propósito (cada disparo vuelve a empezar el golpe) se pasa `restart = true`.
 
-**El orden de los `if` es una prioridad.** "Recibir un golpe" va primero porque debe verse aunque esté corriendo o saltando. Los enemigos hacen lo mismo: cada IA dice su pose (`pose(e)`; la del guardia es su estado) y la clase base pone la animación que el personaje tenga para ella (ver [ia-enemigos.md](ia-enemigos.md)).
+**El orden de los `if` es una prioridad.** "Recibir un golpe" va primero porque debe verse aunque esté corriendo o saltando. Los enemigos hacen lo mismo: cada IA dice su pose (`pose(e)`; la del guardia es su estado) y la clase base pone la animación que el dibujo tenga para ella (ver [ia-enemigos.md](ia-enemigos.md)).
+
+### 6.3 Dibujo y comportamiento por separado: nombres comunes
+
+Un personaje (`data/characters/<id>.json`) es el **script**: comportamiento, stats, física y controles. El **dibujo** (`data/anims/<sprite>.json`) va aparte y **cualquier dibujo sirve con cualquier script**: un enemigo puede llevar el dibujo de otro, y el jugador puede jugar con el dibujo de un enemigo. El `sprite` del personaje es solo su dibujo **por defecto**; cada objeto del nivel puede llevar otro (`"sprite"`, ver [niveles.md](niveles.md)).
+
+Para eso, las animaciones de un dibujo tienen **nombres comunes**, sea cual sea su comportamiento (`Anim.COMMON`):
+
+| Animación | Para qué | Si falta |
+|---|---|---|
+| `idle` | quieto (**la única que hace falta**; basta un fotograma) | — |
+| `move` | andar, correr, volar, patrullar, perseguir | `idle` |
+| `jump` / `fall` | subiendo / cayendo | la otra; si no, sigue la que había |
+| `attack` | disparar, embestir | sigue la que había |
+| `hurt` | golpeado | sigue la que había (con el parpadeo) |
+| `land`, `crouch` | aterrizar, agachado | sigue la que había |
+| `alert` | alerta | `idle` |
+| `stun` | aturdido | `hurt` |
+| `left` / `right` | inclinarse (naves) | sigue la que había |
+| `<nombre>_up` / `_down` | vista desde arriba (`move_up`...) | la de lado |
+
+Cada comportamiento pide sus poses (`walk`, `chase`, `charge`...) y `Anim.resolve(sprite, anims, pose, dir)` prueba, en orden: la pose, su nombre común (`walk` → `move`), los **nombres de antes** de ese nombre común (`run`, `walk`, `fly`... valen por `move`: los dibujos que ya había siguen sirviendo) y los sustitutos de la tabla. Si no encuentra ninguna, devuelve `nil` y sigue la animación que había. Para empezar, `Anim.start` usa la de la pose, `idle` o la primera que tenga el dibujo.
+
+El mapa `"anims"` del personaje (pose → animación) solo vale con **su** dibujo por defecto: con otro, los nombres no tienen por qué coincidir (`Characters.anims`).
+
+**La caja de colisión es del dibujo.** Un dibujo puede tener su propia caja (`"box": {"w", "h", "crouch_h"?}` en `assets/anims/<sprite>.json`, que el empaquetador pasa al juego como `size`): un monstruo grande necesita una caja grande, lo mueva quien lo mueva. Sin ella, vale la `size` del personaje (`Characters.size`). Su `name` es el nombre para mostrar.
+
+Esto tiene que coincidir en tres sitios: `core/anim.lua` (`Anim.resolve`), `tools/spritelib.py` (`resolve_anim`) y `editor/comun.js` (`resolveAnim`). Las pruebas: `tests/lua/test_sprites.lua`.
 
 ## 7. De las imágenes originales al juego
 

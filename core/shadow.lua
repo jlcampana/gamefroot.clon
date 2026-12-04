@@ -123,19 +123,27 @@ end
 -- guardar el JSON del personaje con el juego abierto, se vuelve a leer.
 local configs = {}
 
-local function footprint(c, view)
-  if not c.sprite then return nil end
-  local ok, data = pcall(usagi.read_json, "anims/" .. c.sprite .. ".json")
+local function footprint(sprite, view)
+  if not sprite then return nil end
+  local ok, data = pcall(usagi.read_json, "anims/" .. sprite .. ".json")
   local f = ok and type(data) == "table" and data.footprint
   return f and f[view] or nil
 end
 
+-- sprite: el dibujo con el que sale (nil = el del personaje): la huella y la
+-- caja son las de ese dibujo.
 ---@return ShadowConfig|nil
-function Shadow.config(id, view)
-  local key = tostring(id) .. "/" .. view
+function Shadow.config(id, view, sprite)
+  local key = tostring(id) .. "/" .. view .. "/" .. tostring(sprite)
   if configs[key] == nil then
     local c = Characters.get(id)
-    configs[key] = c and Shadow.resolve(c, view, footprint(c, view)) or false
+    if c then
+      local s = Characters.sprite(c, sprite)
+      local body = setmetatable({ size = Characters.size(c, s) }, { __index = c })
+      configs[key] = Shadow.resolve(body, view, footprint(s, view)) or false
+    else
+      configs[key] = false
+    end
   end
   return configs[key] or nil
 end
@@ -162,7 +170,7 @@ end
 -- Sombra de un cuerpo (tabla con x, y, w, h, kind y, opcional, on_ground).
 -- level: el de la física (para buscar el suelo en "side").
 function Shadow.draw(body, view, level, cam)
-  local cfg = Shadow.config(body.kind, view)
+  local cfg = Shadow.config(body.kind, view, body.sprite)
   if not cfg then return end
   local cx = body.x + body.w / 2 + cfg.ox
   local feet = body.y + body.h
