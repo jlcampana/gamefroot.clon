@@ -4,16 +4,27 @@
 local PlayerStats = require("core.kit.game.player_stats")
 local Text = require("core.text")
 local I18n = require("core.i18n")
+local Anim = require("core.anim")
+local Config = require("core.config")
+local Unlocks = require("core.kit.game.unlocks")
 
 local M = {}
 
 
 function M.init()
   local total = PlayerStats.total_score(State.stats)
+  local changed = false
   if total > State.save.best then
     State.save.best = total
-    usagi.save(State.save)
+    changed = true
   end
+  -- Al pasarse el juego, los personajes que se desbloquean (unlocks.lua).
+  State.unlocked_now = {}
+  if Unlocks.counts(State.result, Config.game().info, State.new_game) then
+    State.unlocked_now = Unlocks.on_clear(Unlocks.entries(), State.save)
+    changed = changed or #State.unlocked_now > 0
+  end
+  if changed then usagi.save(State.save) end
 end
 
 function M.update(_dt)
@@ -37,6 +48,9 @@ function M.draw()
       table.insert(parts, I18n.t("player_short", { n = slot }) .. " " .. p.score)
     end
     col(table.concat(parts, "   "), gfx.COLOR_LIGHT_GRAY, nil, 8)
+  end
+  for _, sprite in ipairs(State.unlocked_now or {}) do
+    col(I18n.t("unlocked_new", { name = I18n.text(Anim.name(sprite)) }), gfx.COLOR_YELLOW, nil, 4)
   end
   skip(30)
   local btn = input.mapping_for(input.BTN1) or "?"

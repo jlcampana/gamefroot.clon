@@ -37,10 +37,20 @@ Las intenciones llevan, además de lo de siempre, `left_pressed`, `right_pressed
 
 Si `max > 1`, al elegir un nivel en el título aparece **"¿Quién juega?"**:
 - cada fuente se une pulsando su botón de **saltar**;
-- ya dentro, **izquierda/derecha** cambia de personaje (solo los jugadores que pueden salir en la vista del nivel);
+- ya dentro, **izquierda/derecha** cambia de personaje: los jugadores que pueden salir en la vista del nivel y, después, los dibujos extra de `players.sprites` (abajo);
 - el jugador 1 pulsa **disparar** para empezar.
 
-Deja en `State.members` la lista `{ {source, character}, ... }` y pasa a la escena `level`.
+Con un solo jugador sale **"Elige personaje"** si hay donde elegir (más de un personaje jugador o dibujos extra): el jugador ya está dentro, ve su dibujo en grande y empieza con saltar o disparar.
+
+Deja en `State.members` la lista `{ {source, character, sprite}, ... }` y pasa a la escena `level`. Un dibujo extra se juega con el script (personaje) del inicio del nivel: `character` va vacío y solo cambia `sprite`.
+
+**Dibujos para elegir y desbloquear** (`core/kit/game/unlocks.lua`). En `data/game.json`:
+
+```json
+"players": { "max": 1, "sprites": [ {"sprite": "abejorro", "unlock": "clear"}, {"sprite": "robot"} ] }
+```
+
+Sin `unlock`, se puede elegir desde el principio. Con `"unlock": "clear"`, al **pasarse el juego** (terminar el último nivel o los créditos); si el juego tiene «Nueva partida» (`info.start`), hay que haber empezado por ella. Hasta entonces sale en silueta, con «???», y no deja empezar con él. Lo ganado se guarda en la partida guardada (`save.unlocked`) y el resultado avisa: «¡Nuevo personaje: …!». En el editor web, en ⚙ Juego › Personajes para elegir.
 
 ## 4. Los datos de la partida
 

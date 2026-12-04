@@ -77,6 +77,11 @@ function Anim.available(char)
   return has_sheet
 end
 
+-- ¿Hay datos de ese dibujo (data/anims/<sprite>.json)?
+function Anim.exists(char)
+  return char ~= nil and character(char) ~= nil
+end
+
 -- ¿Tiene el sprite esa animación?
 function Anim.has(char, name)
   local c = character(char)
@@ -148,12 +153,13 @@ end
 -- Dibuja el fotograma actual alineado con una caja de colisión en pantalla
 -- (x, y, w, h): el centro del cuerpo del sprite con el centro de la caja y
 -- sus pies con la base. Los sprites miran a la derecha; flip los voltea.
-function Anim.draw(state, x, y, w, h, flip)
+-- tint (opcional): el color por el que se multiplica (negro = silueta).
+function Anim.draw(state, x, y, w, h, flip, tint)
   local c = require_character(state.char)
   local ax = flip and (c.cell - c.anchor_x) or c.anchor_x
   local dx = x + w / 2 - ax
   local dy = y + h - c.foot_y
-  gfx.spr_ex(Anim.frame(state), dx, dy, flip, false, 0, gfx.COLOR_TRUE_WHITE, 1.0)
+  gfx.spr_ex(Anim.frame(state), dx, dy, flip, false, 0, tint or gfx.COLOR_TRUE_WHITE, 1.0)
 end
 
 -- La y en pantalla de la parte de arriba del DIBUJO de una caja dibujada en

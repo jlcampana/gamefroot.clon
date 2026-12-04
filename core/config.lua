@@ -26,7 +26,11 @@
 --                               para 4); 1 = sin pantalla de "unirse"
 --       "friendly_fire": false, ¿las balas de un jugador hieren a los demás?
 --                               (un nivel puede cambiarlo: "friendly_fire")
---       "shared_lives": false   true = unas vidas para todo el grupo
+--       "shared_lives": false,  true = unas vidas para todo el grupo
+--       "sprites": [            dibujos extra para elegir con qué se juega
+--         {"sprite": "caminante", "unlock": "clear"}   sin "unlock", desde el
+--       ]                       principio; "clear", al pasarse el juego
+--                               (core/kit/game/unlocks.lua)
 --     },
 --     "screen": { "pixel_scale": 1 },
 --                               cuántas veces más grande que un juego de 640x360 se

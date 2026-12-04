@@ -32,7 +32,7 @@ function near(a, b, tol, msg)
   end
 end
 
-for _, file in ipairs({ "test_physics", "test_tilemap", "test_platformer", "test_characters", "test_shadow", "test_top", "test_group", "test_mechanisms", "test_solids", "test_camera", "test_map", "test_world", "test_stealth", "test_cutscene", "test_lighting", "test_autoscroll", "test_music", "test_text", "test_pathfind", "test_inventory", "test_view_anims", "test_score_chain", "test_phases", "test_shop", "test_level_title", "test_credits", "test_i18n", "test_sprites" }) do
+for _, file in ipairs({ "test_physics", "test_tilemap", "test_platformer", "test_characters", "test_shadow", "test_top", "test_group", "test_mechanisms", "test_solids", "test_camera", "test_map", "test_world", "test_stealth", "test_cutscene", "test_lighting", "test_autoscroll", "test_music", "test_text", "test_pathfind", "test_inventory", "test_view_anims", "test_score_chain", "test_phases", "test_shop", "test_level_title", "test_credits", "test_i18n", "test_sprites", "test_unlocks" }) do
   require(file)
 end
 
