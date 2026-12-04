@@ -143,9 +143,10 @@ function Enemy.on_hit(e, damage, _ctx)
   return false
 end
 
--- Elige la animación de la pose (anims del personaje: pose -> animación).
--- La llama el registro después de update. Si el sprite no tiene esa
--- animación, sigue con la que tenía.
+-- Elige la animación de la pose (anims: pose -> animación, del personaje con
+-- su dibujo). La llama el registro después de update. Si el dibujo no la
+-- tiene, una parecida (Anim.resolve: "walk" -> "move" -> "idle") o, si
+-- tampoco, sigue con la que tenía.
 function Enemy.animate(e, cls, anims, dt)
   if not e.anim then return end
   local pose = e.hit_timer > 0 and "hurt" or cls.pose(e)
@@ -154,8 +155,8 @@ function Enemy.animate(e, cls, anims, dt)
   if e.view == "top" then
     dir = e.dir and Anim.dir_of(e.dir.x, e.dir.y) or Anim.dir_of(e.vx, e.vy)
   end
-  local name = Anim.pick(e.sprite, anims, pose, dir)
-  if Anim.has(e.sprite, name) then
+  local name = Anim.resolve(e.sprite, anims, pose, dir)
+  if name then
     Anim.play(e.anim, name)
   end
   Anim.update(e.anim, dt)

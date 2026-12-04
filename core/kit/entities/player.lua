@@ -6,8 +6,9 @@
 -- vivo). Recibe una "intención" de game/controls.lua, nunca lee input.*.
 --
 -- Todo lo que lo distingue sale de su PERSONAJE (data/characters/<id>.json,
--- tools/character-editor.py): caja de colisión (size), sprite, qué pose usa
--- cada animación (anims), qué controles tiene (controls: move, jump, crouch,
+-- tools/character-editor.py) y de su DIBUJO (el del personaje u otro: el de
+-- un enemigo, por ejemplo; la caja de colisión es la del dibujo si la tiene,
+-- core/characters.lua): qué controles tiene (controls: move, jump, crouch,
 -- shoot), stats (disparo, invulnerabilidad) y su física por vista
 -- (data/physics/<id>.json: "side" para core/platformer.lua, "top" con speed).
 --
@@ -69,19 +70,24 @@ end
 
 -- Crea el cuerpo del jugador con el personaje `id` (data/characters/<id>.json).
 -- (x, y) = esquina superior izquierda de la caja; slot = número de jugador
--- (1..N, el de State.stats.players). p.out = true cuando se queda sin vidas.
-function Player.new(x, y, id, slot)
+-- (1..N, el de State.stats.players); sprite = otro dibujo (el de un enemigo,
+-- p. ej.; sin él, el del personaje). p.out = true cuando se queda sin vidas.
+function Player.new(x, y, id, slot, sprite)
   local c = Characters.require(id)
   assert(c.type == "player", "character " .. id .. " is not a player")
+  sprite = Characters.sprite(c, sprite)
+  local size = Characters.size(c, sprite)
+  local anims = Characters.anims(c, sprite)
   return {
     kind = id,
     slot = slot or 1,
     light = c.light,   -- una luz que lleva encima (core/lighting.lua)
     out = false,
-    sprite = c.sprite,
-    x = x, y = y, w = c.size.w, h = c.size.h,
-    stand_h = c.size.h,
-    crouch_h = c.size.crouch_h or c.size.h,
+    sprite = sprite,
+    anims = anims,     -- pose -> animación (solo con el dibujo del personaje)
+    x = x, y = y, w = size.w, h = size.h,
+    stand_h = size.h,
+    crouch_h = size.crouch_h or size.h,
     vx = 0, vy = 0,
     facing = 1,
     aim_x = 1, aim_y = 0,
@@ -91,7 +97,7 @@ function Player.new(x, y, id, slot)
     shoot_cooldown = 0,
     invuln = 0,
     did = { jumped = false, landed = false, shot = false, hurt = false, friendly_hit = false },
-    anim = c.sprite and Anim.new(c.sprite, Characters.anim_for(c, "idle")) or nil,
+    anim = sprite and Anim.new(sprite, Anim.start(sprite, anims, "idle")) or nil,
   }
 end
 
@@ -165,7 +171,6 @@ end
 -- Solo afecta al dibujo.
 local function animate(p, dt, side)
   if not p.anim then return end
-  local c = char(p)
   local pose
   if p.invuln > stat(p, "invuln_time") - HURT_POSE_TIME then
     pose = "hurt"
@@ -184,8 +189,9 @@ local function animate(p, dt, side)
   end
   p.pose = pose
   -- En la vista desde arriba, mirando arriba o abajo: "run_up", "idle_down"...
-  local name = Anim.pick(p.sprite, c.anims, pose, not side and Anim.dir_of(p.aim_x, p.aim_y) or nil)
-  if Anim.has(p.sprite, name) then
+  -- Si el dibujo no la tiene, una parecida (Anim.resolve) o sigue la que había.
+  local name = Anim.resolve(p.sprite, p.anims, pose, not side and Anim.dir_of(p.aim_x, p.aim_y) or nil)
+  if name then
     -- Cada disparo reinicia el golpe aunque ya se estuviera atacando.
     Anim.play(p.anim, name, p.did.shot and pose == "attack")
   end
@@ -307,8 +313,8 @@ function Player.update_autoscroll(p, intent, level, cam, dt, bullets)
   animate(p, dt, false)
   local lean = intent.move_x < 0 and "left" or (intent.move_x > 0 and "right" or nil)
   if lean and p.anim and fy ~= 0 then
-    local name = Characters.anim_for(char(p), lean)
-    if Anim.has(p.sprite, name) then Anim.play(p.anim, name) end
+    local name = Anim.resolve(p.sprite, p.anims, lean)
+    if name then Anim.play(p.anim, name) end
   end
 end
 

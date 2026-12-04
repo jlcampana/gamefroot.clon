@@ -204,8 +204,10 @@ def mech_icon(mtype, ts=32):
 def object_key(o):
     """Clave de un objeto del nivel para la paleta, las imágenes y las cajas:
     "player:<personaje>" para el inicio, el id del personaje para un enemigo
-    y el nombre del objeto de elements.json (la meta) para el resto."""
-    return f"player:{o.get('character')}" if o["type"] == "player" else o["type"]
+    y el nombre del objeto de elements.json (la meta) para el resto. Con otro
+    dibujo ("sprite", core/characters.lua), "<clave>@<dibujo>"."""
+    key = f"player:{o.get('character')}" if o["type"] == "player" else o["type"]
+    return f"{key}@{o['sprite']}" if o.get("sprite") else key
 
 
 class Brush:
@@ -750,11 +752,13 @@ class LevelEditor(tk.Tk):
 
     def object_info(self, key):
         """Datos de un objeto por su clave (object_key): w, h, label, unique...
-        Los personajes salen de su JSON; el resto, de elements.json."""
+        Los personajes salen de su JSON (con la caja de su dibujo, si la
+        tiene: Characters.size); el resto, de elements.json."""
+        key, _, sprite = key.partition("@")
         cid = key.split(":", 1)[1] if key.startswith("player:") else key
         c = self.characters.get(cid)
         if c:
-            size = c.get("size", {})
+            size = spritelib.sprite_box(sprite or c.get("sprite")) or c.get("size", {})
             return {"label": spritelib.tr(c.get("name")) or cid, "w": size.get("w", 32), "h": size.get("h", 32),
                     "unique": c.get("type") == "player", "character": cid}
         return self.elements.get("objects", {}).get(key, {})
@@ -766,7 +770,7 @@ class LevelEditor(tk.Tk):
         o = self.object_info(name)
         img = None
         if o.get("character"):
-            img = spritelib.character_preview(self.characters[o["character"]])
+            img = spritelib.character_preview(self.characters[o["character"]], sprite=name.partition("@")[2] or None)
         elif o.get("decor") and o["decor"] in self.decor_imgs:
             img = self.decor_imgs[o["decor"]]
         if img is None:

@@ -43,10 +43,10 @@ local function spawn(g, lv, def)
     return
   end
   local ts = lv.tilemap.ts
-  local size = Characters.require(def.character).size
+  local size = Characters.size(Characters.require(def.character), def.sprite)
   local feet = (def.y + 1) * ts
   local e = Enemies.spawn(def.character, (def.x + 0.5) * ts - size.w / 2, feet - size.h,
-    { ground_y = feet, view = Level.view(lv) })
+    { ground_y = feet, view = Level.view(lv), sprite = def.sprite })
   table.insert(g.enemies, e)
   sfx.play("spawn")
 end

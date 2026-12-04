@@ -30,12 +30,14 @@ local PlayerStats = {}
 local DEFAULT_EXTRA_LIFE_EVERY = 5000 -- puntos para ganar una vida extra (0 = nunca)
 local DEFAULT_MAX_LIVES = 9
 
--- Un jugador. id: personaje jugador; difficulty: "easy" | "normal" | "hard".
-function PlayerStats.new(id, difficulty, source)
+-- Un jugador. id: personaje jugador; difficulty: "easy" | "normal" | "hard";
+-- sprite: con qué dibujo juega (nil = el del personaje).
+function PlayerStats.new(id, difficulty, source, sprite)
   local c = Characters.require(id)
   local every = Characters.stat(c, "extra_life_every", DEFAULT_EXTRA_LIFE_EVERY)
   return {
     character = id,
+    sprite = sprite,
     source = source or "any",
     lives = Characters.lives(c, difficulty or "normal"),
     max_lives = Characters.stat(c, "max_lives", DEFAULT_MAX_LIVES),
@@ -52,8 +54,8 @@ function PlayerStats.new(id, difficulty, source)
 end
 
 -- Crea State.stats si aún no hay partida. members = lista de { character,
--- source } (la pantalla de unirse, o un solo jugador con el personaje del
--- nivel).
+-- source, sprite? } (la pantalla de unirse, o un solo jugador con el
+-- personaje del nivel).
 ---@return table
 function PlayerStats.ensure(members)
   if not State.stats then
@@ -61,7 +63,7 @@ function PlayerStats.ensure(members)
     -- maps: niveles cuyo objeto "mapa" se ha cogido; compass: la brújula.
     local s = { players = {}, shared_lives = shared, maps = {}, compass = false, coins = 0 }
     for i, m in ipairs(members) do
-      s.players[i] = PlayerStats.new(m.character, State.difficulty, m.source)
+      s.players[i] = PlayerStats.new(m.character, State.difficulty, m.source, m.sprite)
     end
     if shared then
       s.shared = { lives = s.players[1].lives, max_lives = s.players[1].max_lives }

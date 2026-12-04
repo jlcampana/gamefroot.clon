@@ -182,7 +182,7 @@ class AnimEditor(tk.Tk):
                         variable=self.anchor_edit).pack(anchor="w")
         ttk.Button(anchor, text="Volver al automático", command=self.auto_anchor).pack(anchor="w", pady=2)
 
-        box = ttk.LabelFrame(left, text="Caja de colisión (referencia)", padding=4)
+        box = ttk.LabelFrame(left, text="Caja de colisión", padding=4)
         box.pack(fill="x", pady=4)
         self.box_w = tk.IntVar(value=40)
         self.box_h = tk.IntVar(value=112)
@@ -192,8 +192,12 @@ class AnimEditor(tk.Tk):
             ttk.Label(r, text=label, width=7).pack(side="left")
             ttk.Spinbox(r, from_=1, to=512, textvariable=var, width=6,
                         command=self.on_box_change).pack(side="left")
-        ttk.Label(box, text="(solo para ver; la del juego es la del personaje)",
-                  foreground="#777").pack(anchor="w")
+        # Con la casilla, es la caja del DIBUJO en el juego ("box"), la use el
+        # personaje que la use; sin ella, solo una referencia y vale la del personaje.
+        self.box_game = tk.BooleanVar(value=False)
+        ttk.Checkbutton(box, text="Usarla en el juego", variable=self.box_game,
+                        command=self.on_box_change).pack(anchor="w")
+        ttk.Label(box, text="(si no, la del personaje)", foreground="#777").pack(anchor="w")
 
         # Centro: vista previa y línea de tiempo.
         center = ttk.Frame(root, padding=6)
@@ -346,9 +350,10 @@ class AnimEditor(tk.Tk):
         self.dirty = False
         self.cells.clear()
         self.thumbs.clear()
-        pb = self.defn.get("preview_box", {})
+        pb = self.defn.get("box") or self.defn.get("preview_box", {})
         self.box_w.set(pb.get("w", 40))
         self.box_h.set(pb.get("h", 112))
+        self.box_game.set("box" in self.defn)
         anims = list(self.defn["animations"])
         self.anim_name = anims[0] if anims else None
         self.sel_frame = 0
@@ -793,7 +798,12 @@ class AnimEditor(tk.Tk):
     def on_box_change(self):
         if not self.defn:
             return
-        self.defn["preview_box"] = {"w": int(self.box_w.get()), "h": int(self.box_h.get())}
+        size = {"w": int(self.box_w.get()), "h": int(self.box_h.get())}
+        self.defn["preview_box"] = size
+        if self.box_game.get():
+            self.defn["box"] = {**self.defn.get("box", {}), **size}
+        else:
+            self.defn.pop("box", None)
         self.mark_dirty()
 
     # --- Explorador de archivos ------------------------------------------------

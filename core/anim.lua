@@ -7,9 +7,17 @@
 --   top_y              primera fila con dibujo (de todos sus fotogramas): Anim.top
 --   footprint          { side, top }: ancho en px de la "huella" del dibujo
 --                      (pies / cuerpo), para la sombra automática (core/shadow.lua)
+--   name               nombre para mostrar (opcional)
+--   size               caja de colisión { w, h, crouch_h? } (opcional): la del
+--                      DIBUJO, la use quien la use (Characters.size)
 --   anims              nombre -> { frames, fps, loop }; `frames` es la lista
 --                      de índices de gfx.spr en sprites.png, en orden (un
 --                      índice repetido = ese dibujo se mantiene más tiempo)
+--
+-- Dibujo y comportamiento van por separado: cualquier dibujo sirve con
+-- cualquier comportamiento (un enemigo puede ser jugable). Para eso, las
+-- animaciones tienen NOMBRES COMUNES (Anim.COMMON) y, si a un dibujo le falta
+-- una, se usa otra parecida (Anim.resolve). Solo `idle` hace falta.
 --
 -- El estado de reproducción de cada entidad es solo datos y vive en ella:
 --   { char = "shaia", name = "idle", t = 0 }
@@ -123,6 +131,20 @@ function Anim.finished(state)
   return not a.loop and state.t * a.fps >= #a.frames
 end
 
+-- Caja de colisión del dibujo ({ w, h, crouch_h? }) o nil si no la tiene.
+function Anim.size(char)
+  local c = char and character(char)
+  local s = c and c.size
+  if type(s) == "table" and s.w and s.h then return s end
+  return nil
+end
+
+-- Nombre para mostrar del dibujo (o su id).
+function Anim.name(char)
+  local c = char and character(char)
+  return c and c.name or char
+end
+
 -- Dibuja el fotograma actual alineado con una caja de colisión en pantalla
 -- (x, y, w, h): el centro del cuerpo del sprite con el centro de la caja y
 -- sus pies con la base. Los sprites miran a la derecha; flip los voltea.
@@ -161,15 +183,104 @@ function Anim.dir_of(dx, dy)
   return nil
 end
 
--- La animación de una pose: con dirección ("run_up") si el sprite la tiene;
--- si no, la de la pose. anims = el mapa pose -> animación del personaje.
-function Anim.pick(sprite, anims, pose, dir)
-  if dir then
-    local key = pose .. "_" .. dir
-    local name = anims[key] or key
+-- --- Nombres comunes y sustitutos -----------------------------------------
+--
+-- Las animaciones de un dibujo se llaman igual sea cual sea su comportamiento:
+--   idle    quieto (la única que hace falta: basta un fotograma)
+--   move    andar, correr, volar, patrullar, perseguir
+--   jump    subiendo          fall     cayendo          land    aterrizar
+--   attack  disparar, embestir                          hurt    golpeado
+--   crouch  agachado          alert    alerta           stun    aturdido
+--   left / right   inclinarse (naves)
+-- y, en la vista desde arriba, <nombre>_up / <nombre>_down ("move_up"...).
+--
+-- Cada comportamiento pide sus poses ("walk", "chase", "charge"...): POSE_OF
+-- dice a qué nombre común corresponde cada una. Los dibujos de antes, con
+-- los nombres de las poses ("run", "walk"...), siguen valiendo.
+
+Anim.COMMON = { "idle", "move", "jump", "fall", "land", "attack", "hurt", "crouch", "alert", "stun", "left", "right" }
+
+-- Pose de un comportamiento -> nombre común.
+local POSE_OF = {
+  run = "move", walk = "move", fly = "move", chase = "move", patrol = "move",
+  charge = "attack", shoot = "attack", recover = "stun",
+}
+
+-- Nombre común -> nombres de antes (en orden fijo).
+local OLD_NAMES = {}
+for old, common in pairs(POSE_OF) do
+  OLD_NAMES[common] = OLD_NAMES[common] or {}
+  table.insert(OLD_NAMES[common], old)
+end
+for _, list in pairs(OLD_NAMES) do table.sort(list) end
+
+-- Si falta, la siguiente que se prueba. Las que no están aquí (attack, hurt,
+-- crouch, land, left, right) no se sustituyen: sigue la animación que había
+-- (golpeado: con el parpadeo de siempre; disparar: corriendo o quieto).
+local FALLBACK = { move = "idle", jump = "fall", fall = "jump", alert = "idle", stun = "hurt" }
+
+-- Nombres que se prueban para una pose, en orden (sin repetir).
+local function candidates(pose)
+  local list, seen = {}, {}
+  local function add(n)
+    if n and not seen[n] then seen[n] = true; table.insert(list, n) end
+  end
+  add(pose)
+  local name = POSE_OF[pose] or pose
+  local visited = {}   -- los pasos de la cadena (jump -> fall -> jump se para)
+  while name and not visited[name] do
+    visited[name] = true
+    add(name)
+    -- Los nombres de antes del nombre común ("run" para "move").
+    for _, old in ipairs(OLD_NAMES[name] or {}) do add(old) end
+    name = FALLBACK[name]
+  end
+  return list
+end
+
+-- La animación del dibujo para una pose: la primera que tenga de sus
+-- candidatas (con dirección, "move_up", si la hay) o nil si no tiene
+-- ninguna. anims = el mapa pose -> animación (el "anims" del personaje,
+-- solo con su dibujo por defecto).
+function Anim.resolve(sprite, anims, pose, dir)
+  anims = anims or {}
+  for _, n in ipairs(candidates(pose)) do
+    if dir then
+      local key = n .. "_" .. dir
+      local name = anims[key] or key
+      if Anim.has(sprite, name) then return name end
+    end
+    local name = anims[n] or n
     if Anim.has(sprite, name) then return name end
   end
-  return anims[pose] or pose
+  return nil
+end
+
+-- Como resolve, pero si no hay ninguna devuelve la de la pose (como antes:
+-- quien la use mira Anim.has).
+function Anim.pick(sprite, anims, pose, dir)
+  return Anim.resolve(sprite, anims, pose, dir) or (anims or {})[pose] or pose
+end
+
+-- Animación para empezar: la de la pose, la de "idle" o la primera que haya.
+function Anim.start(sprite, anims, pose)
+  local name = Anim.resolve(sprite, anims, pose) or Anim.resolve(sprite, anims, "idle")
+  if name then return name end
+  local c = sprite and character(sprite)
+  if c then
+    local first = nil
+    for n in pairs(c.anims) do
+      if not first or n < first then first = n end
+    end
+    if first then return first end
+  end
+  return pose
+end
+
+-- Solo para las pruebas: vacía la caché de datos.
+function Anim._reset()
+  characters = {}
+  has_sheet = nil
 end
 
 return Anim

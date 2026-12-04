@@ -1,6 +1,13 @@
 -- Personajes hechos con tools/character-editor.py: jugadores y enemigos
 -- descritos con datos, no con código.
 --
+-- Un personaje es el "script" (comportamiento, stats, física, controles); el
+-- DIBUJO va aparte (data/anims/<sprite>.json, core/anim.lua) y se puede
+-- cambiar: cada objeto del nivel puede llevar el suyo ("sprite") y un
+-- jugador puede jugar con el dibujo de un enemigo. El del personaje es solo
+-- el dibujo por defecto. La caja de colisión es la del dibujo (su "size") o,
+-- si no tiene, la del personaje.
+--
 --   data/characters/index.json   { "characters": ["shaia", "esqueleto", ...] }
 --                                (lo mantiene el editor: Lua no puede listar
 --                                carpetas)
@@ -9,12 +16,13 @@
 --     type       "player" | "enemy"
 --     behavior   qué código lo mueve: "player" o una IA ("walker", "guard"...)
 --     views      vistas en las que puede aparecer: "side", "top"
---     sprite     sprite animado (data/anims/<sprite>.json); sin él, una caja
+--     sprite     dibujo por defecto (data/anims/<sprite>.json); sin él, una caja
 --     color      color de la caja sin sprite: nombre de gfx.COLOR_* en
 --                minúsculas ("orange", "light_gray"...)
---     size       caja de colisión { w, h } (el jugador, además, crouch_h)
---     anims      pose -> animación del sprite ({ "patrol": "walk" }); una
---                pose sin entrada usa la animación con su mismo nombre
+--     size       caja de colisión { w, h } (el jugador, además, crouch_h) si
+--                el dibujo no tiene la suya
+--     anims      pose -> animación de SU dibujo ({ "patrol": "walk" }); con
+--                otro dibujo no se usa (valen los nombres comunes de anim.lua)
 --     stats      números del comportamiento (vida, puntos, visión...)
 --     jugador:   controls { move, jump, crouch, shoot }, lives { easy, normal, hard }
 --     enemigo:   respawn (por defecto true; false = en un mundo de salas no
@@ -29,6 +37,8 @@
 --
 -- Caché: los datos se leen una vez. Al guardar un JSON con el juego en
 -- `usagi dev`, los módulos se vuelven a ejecutar y la caché se vacía.
+
+local Anim = require("core.anim")
 
 local Characters = {}
 
@@ -121,6 +131,26 @@ end
 -- Animación del sprite para una pose del comportamiento.
 function Characters.anim_for(c, pose)
   return c.anims[pose] or pose
+end
+
+-- El dibujo con el que sale: el que se pide (el del objeto del nivel o el
+-- elegido) o el suyo por defecto. Puede ser nil (una caja de color).
+function Characters.sprite(c, sprite)
+  if sprite and sprite ~= "" then return sprite end
+  return c.sprite
+end
+
+-- Caja de colisión con ese dibujo: la del dibujo o, si no tiene, la suya.
+---@return CharacterSize
+function Characters.size(c, sprite)
+  return Anim.size(Characters.sprite(c, sprite)) or c.size
+end
+
+-- Mapa pose -> animación para ese dibujo: el del personaje solo vale con
+-- su dibujo por defecto (los nombres de otro dibujo no tienen por qué coincidir).
+function Characters.anims(c, sprite)
+  if Characters.sprite(c, sprite) == c.sprite then return c.anims end
+  return {}
 end
 
 -- Física del personaje en una vista, completada con `defaults` (los valores

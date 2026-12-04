@@ -57,8 +57,8 @@ local function color_slot(name)
 end
 
 -- Crea un enemigo. id = personaje; (x, y) = esquina superior izquierda de
--- la caja. opts: view ("side" por defecto) y lo que lea el init de la IA
--- (ground_y, min_x, max_x, sight...).
+-- la caja. opts: view ("side" por defecto), sprite (otro dibujo; sin él, el
+-- del personaje) y lo que lea el init de la IA (ground_y, min_x, max_x, sight...).
 function Enemies.spawn(id, x, y, opts)
   opts = opts or {}
   local c = Characters.require(id)
@@ -81,21 +81,24 @@ function Enemies.spawn(id, x, y, opts)
   e.behavior = c.behavior
   e.view = view
   e.x, e.y = x, y
-  e.w, e.h = c.size.w, c.size.h
+  local sprite = Characters.sprite(c, opts.sprite)
+  local size = Characters.size(c, sprite)
+  e.w, e.h = size.w, size.h
   e.vx, e.vy = 0, 0
   e.facing = -1
   e.max_hp = e.hp
   e.hit_timer = 0
   e.alive = true
   e.color = color_slot(c.color)
-  e.sprite = c.sprite
+  e.sprite = sprite
+  e.anims = Characters.anims(c, sprite)   -- pose -> animación (solo con su dibujo)
   e.light = c.light
   e.phases = c.phases        -- jefes: cambios de stats al bajar la vida (Enemy.check_phases)
   e.phase = 0
   cls.init(e, opts)
   Difficulty.scale_after_init(e, d)
-  if c.sprite then
-    e.anim = Anim.new(c.sprite, Characters.anim_for(c, cls.pose(e)))
+  if sprite then
+    e.anim = Anim.new(sprite, Anim.start(sprite, e.anims, cls.pose(e)))
   end
   return e
 end
@@ -124,7 +127,7 @@ function Enemies.update_all(list, ctx, dt)
       if ctx.player then
         cls.update(e, ctx, dt)
       end
-      cls.animate(e, cls, Characters.require(e.kind).anims, dt)
+      cls.animate(e, cls, e.anims or {}, dt)
     end
   end
   for i = #list, 1, -1 do

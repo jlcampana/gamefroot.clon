@@ -572,7 +572,8 @@ class CharacterEditor(tk.Tk):
         return d.get("animations", {}) if d else {}
 
     def anim_name(self, pose):
-        return self.char.get("anims", {}).get(pose, pose)
+        # Como el juego (Anim.resolve): si el dibujo no la tiene, una parecida.
+        return spritelib.resolve_anim(self.sprite_anims(), self.char.get("anims", {}), pose) or pose
 
     def frame_at(self, pose, t):
         """(celda, anchor_x, foot_y) de la pose en el instante t, o None."""
