@@ -4,10 +4,31 @@ Cómo dejar gamefroot.clon siempre encendido en un ordenador de casa (nazarick, 
 
 ## 1. Instalar (una vez)
 
-En nazarick:
+En nazarick (Ubuntu/Debian o Fedora), con tu usuario normal (no root):
 
 ```sh
-sudo apt install git curl python3 python3-pil build-essential podman
+curl -fsSL https://raw.githubusercontent.com/jlcampana/gamefroot.clon/main/scripts/instalar.sh | bash
+```
+
+[`scripts/instalar.sh`](../scripts/instalar.sh) lo hace todo y pide `sudo` para lo del sistema:
+
+1. Instala los paquetes con `apt` o `dnf`: git, Python 3 con Pillow, ffmpeg, un compilador de C y podman (podman solo hace falta para exportar a Android).
+2. Instala Rust con rustup, en `~/.cargo`. El de Ubuntu es demasiado viejo.
+3. Clona el repositorio en `~/gamefroot.clon`.
+4. Descarga el motor del fork (`scripts/install-usagi.sh`).
+5. Compila el servidor y lo deja como servicio. Aquí pregunta la contraseña del editor.
+6. Abre el puerto en el cortafuegos (firewalld o ufw) y hace que arranque al encender, sin iniciar sesión.
+
+Opciones, después de `bash -s --`: `--port 8080`, `--dir <carpeta>`, `--rama <rama>` y `--sin-android` (sin podman). Por ejemplo:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/jlcampana/gamefroot.clon/main/scripts/instalar.sh | bash -s -- --port 8080
+```
+
+<details><summary>A mano, paso a paso</summary>
+
+```sh
+sudo apt install git curl python3 python3-pil ffmpeg build-essential podman   # Fedora: dnf, python3-pillow, ffmpeg-free, gcc
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh     # Rust
 git clone https://github.com/jlcampana/gamefroot.clon.git ~/gamefroot.clon
 cd ~/gamefroot.clon
@@ -16,7 +37,7 @@ scripts/install-servicio.sh         # pregunta la contraseña y deja el servicio
 sudo loginctl enable-linger $USER   # que arranque al encender, sin iniciar sesión
 ```
 
-`podman` solo hace falta para exportar a Android.
+</details>
 
 ## 2. Entrar
 
@@ -44,7 +65,7 @@ El token se guarda solo en nazarick (`~/.config/gamefroot-clon/backup.json`, per
 ```sh
 systemctl --user status gamefroot        # ¿está en marcha?
 journalctl --user -u gamefroot -f        # lo que va diciendo
-cd ~/gamefroot.clon && git pull && scripts/install-servicio.sh   # actualizar (recompila y reinicia)
+curl -fsSL https://raw.githubusercontent.com/jlcampana/gamefroot.clon/main/scripts/instalar.sh | bash   # actualizar (recompila y reinicia)
 ```
 
 Los proyectos están en `~/gamefroot.clon/games/` (un repositorio git: `git log` enseña el historial de cambios).
