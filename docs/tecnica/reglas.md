@@ -150,7 +150,8 @@ core/kit/game/                -- reglas del juego
   inventory.lua               --   objeto equipado (sigilo): llaves/tarjetas (WorldPlay.owned) y raciones; saltar cambia
                               --   en la vista top; can_open (puertas), absorb (ración en vez de vida), draw
   pause.lua                   --   menú de pausa propio (letra del juego, idiomas): Continuar, Música (volumen),
-                              --   Idioma, Volver al título; solo sale sin el de Usagi (pause_menu = false: el APK)
+                              --   Idioma, Controles (teclas y mando), Volver al título; solo sale sin el de
+                              --   Usagi (pause_menu = false: web y APK)
   music.lua                   --   la música: qué suena (State.music.current) y la del nivel; play no vuelve a empezar
                               --   la misma; for_level, set_level (disparador), back_to_level (tras una cinemática)
   difficulty.lua              --   presets easy/normal/hard: multiplicadores para enemigos (State.difficulty = nombre)

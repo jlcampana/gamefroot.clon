@@ -36,8 +36,8 @@ Con la disposición de GameFroot (sus ideas, no su marca ni sus dibujos):
 
 ## Motor: fork de Usagi
 
-- Fork en [github.com/jlcampana/usagi](https://github.com/jlcampana/usagi), copia de [codeberg.org/brettchalupa/usagi](https://codeberg.org/brettchalupa/usagi). Clon local en `/home/pandi/Projects/usagi` (`upstream` = Codeberg, `origin` = GitHub). Ramas `parches/v<versión>`: la versión oficial más nuestros parches (música `.xm`/`.mod` y un jugador por mando).
-- Versiones propias (`1.3.3-p1`) y releases con GitHub Actions (Linux, Windows, macOS y web). `usagi export` descarga las plantillas de **esas** releases, así que todo lo exportado lleva los parches (también la web de Android). Detalles: `FORK.md` del fork.
+- Fork en [github.com/jlcampana/usagi](https://github.com/jlcampana/usagi), copia de [codeberg.org/brettchalupa/usagi](https://codeberg.org/brettchalupa/usagi). Clon local en `/home/pandi/Projects/usagi` (`upstream` = Codeberg, `origin` = GitHub). Ramas `parches/v<versión>`: la versión oficial más nuestros parches (música `.xm`/`.mod`, un jugador por mando y cambiar los controles desde Lua, para el menú de pausa del kit).
+- Versiones propias (`1.3.3-p2`) y releases con GitHub Actions (Linux, Windows, macOS y web). `usagi export` descarga las plantillas de **esas** releases, así que todo lo exportado lleva los parches (también la web de Android). Detalles: `FORK.md` del fork.
 - `scripts/install-usagi.sh` instala la versión de `.usagi-version` desde el fork.
 
 ## Dónde se usa: nazarick
@@ -58,6 +58,8 @@ Con la disposición de GameFroot (sus ideas, no su marca ni sus dibujos):
 - **Probar en el navegador:** exportación web (wasm) servida por el propio servidor, en `export/<p>/probar/`. Empieza en el nivel que se edita: el servidor añade `src/data/probar.json` solo a esa exportación y el `main.lua` de la plantilla lo lee. Es la forma principal, porque el servidor está en nazarick (el editor la elige por defecto si no se abre desde el mismo ordenador).
 - **Probar en ventana:** `tools/dev.sh` (con recarga en vivo), solo si el servidor corre en el mismo ordenador.
 - **Exportar** (botón *Exportar…*): Linux, **Windows** (para enseñarlo en el cole: un `.exe` dentro de un zip), **Android** (APK para nuestra consola: la web dentro de una app; se compila en un contenedor podman, la primera vez ~2 min) y web. Lo hace `tools/export.py` con las plantillas del fork; se descarga de `/export/<p>/`.
+
+- **Menú de pausa:** en la web (también al probar) y en el APK, el del kit (`core/kit/game/pause.lua`): con la letra y el idioma del juego, el volumen de la música y «Controles» para cambiar las teclas y los botones del mando. En Linux y Windows, el de Usagi, que ya trae esas opciones. Detalles: [tecnica/exportar.md](tecnica/exportar.md).
 
 ## Mandos
 

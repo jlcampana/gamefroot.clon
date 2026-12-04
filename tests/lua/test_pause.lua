@@ -47,3 +47,40 @@ test("pause: continuar cierra; volver al título; el idioma cambia", function()
   Pause.act("language", 1, false)
   expect(I18n.lang() == "en", "derecha en Idioma: el siguiente")
 end)
+
+test("pause: Controles solo sale si Usagi puede cambiar los controles", function()
+  fresh()
+  input = { set_key_overrides = function() end }
+  local ids = {}
+  for _, it in ipairs(Pause.items()) do table.insert(ids, it.id) end
+  input = nil
+  expect(table.concat(ids, ",") == "continue,music,controls,title", table.concat(ids, ","))
+end)
+
+test("pause: capturar las teclas, una acción tras otra", function()
+  fresh()
+  local cap = Pause.capture_new("keys")
+  local keys = { "A", "D", "W", "S", "K", "L", "M" }
+  local result
+  for i, k in ipairs(keys) do
+    if i == 2 then
+      expect(Pause.capture_feed(cap, "A") == nil and cap.taken, "una tecla ya puesta no vale")
+      expect(cap.i == 2, "y se sigue esperando la misma acción")
+    end
+    result = Pause.capture_feed(cap, k)
+  end
+  expect(result == "done", "al acabar, done")
+  expect(cap.staging.LEFT == "A" and cap.staging.BTN1 == "K" and cap.staging.BTN3 == "M", "cada acción con su tecla")
+  local c2 = Pause.capture_new("keys")
+  expect(Pause.capture_feed(c2, "P") == nil and c2.i == 1, "la P (pausa) no vale")
+  expect(Pause.capture_feed(c2, nil) == nil and c2.i == 1, "sin tecla, nada")
+end)
+
+test("pause: capturar los botones del mando (solo los tres botones)", function()
+  fresh()
+  local cap = Pause.capture_new("pad")
+  expect(Pause.capture_feed(cap, "FaceRight") == nil, "uno")
+  expect(Pause.capture_feed(cap, "FaceDown") == nil, "dos")
+  expect(Pause.capture_feed(cap, "R1") == "done", "y tres")
+  expect(cap.staging.BTN1 == "FaceRight" and cap.staging.BTN2 == "FaceDown" and cap.staging.BTN3 == "R1", "los botones")
+end)

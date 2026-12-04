@@ -224,8 +224,8 @@ def install_android(apk, log=print):
 
 @contextlib.contextmanager
 def without_engine_pause():
-    """usagi.conf con pause_menu = false mientras dura (el APK: el menú de
-    pausa del kit sustituye al de Usagi); después, como estaba."""
+    """usagi.conf con pause_menu = false mientras dura (la web y el APK: el
+    menú de pausa del kit sustituye al de Usagi); después, como estaba."""
     conf = spritelib.USAGI_CONF
     original = conf.read_text()
     lines = [l for l in original.splitlines() if not re.match(r"^\s*pause_menu\s*=", l)]
@@ -240,11 +240,8 @@ def export(game, dest, out_dir, log=print):
     target, asset = TARGETS[dest]
     if dest == "android":
         # Siempre una web nueva: antes se reutilizaba la que hubiera en export/ y
-        # el APK salía con una versión vieja del juego. Y sin el menú de pausa de
-        # Usagi (su letra de serie es diminuta en la consola): sale el del kit,
-        # con la letra del juego (core/kit/game/pause.lua).
-        with without_engine_pause():
-            web = export(game, "web", out_dir, log=lambda m: None)
+        # el APK salía con una versión vieja del juego.
+        web = export(game, "web", out_dir, log=lambda m: None)
         out = android(game, web, out_dir, log)
         shown = out.relative_to(spritelib.ROOT) if out.is_relative_to(spritelib.ROOT) else out
         log(f"  {dest:14} -> {shown} ({out.stat().st_size // 1024} KB)")
@@ -255,7 +252,14 @@ def export(game, dest, out_dir, log=print):
            "-o", str(out)]
     if asset:
         cmd += ["--template-path", str(template(asset, log))]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    if dest == "web":
+        # La web (y el APK, que la lleva dentro) sin el menú de pausa de Usagi:
+        # su letra de serie es diminuta. Sale el del kit, con la letra y el
+        # idioma del juego (core/kit/game/pause.lua).
+        with without_engine_pause():
+            res = subprocess.run(cmd, capture_output=True, text=True)
+    else:
+        res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode != 0 or not out.exists():
         raise RuntimeError(f"usagi export --target {target}: " + (res.stderr or res.stdout).strip()[-400:])
     shown = out.relative_to(spritelib.ROOT) if out.is_relative_to(spritelib.ROOT) else out
